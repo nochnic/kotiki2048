@@ -1,0 +1,2424 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#a0703f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Котики 2048</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+
+  :root {
+    --page-a:#fff4e0; --page-b:#ffe0c2;
+    --board:#a0703f; --cellbg:rgba(255,255,255,.22);
+    --box:#9c6130; --text:#7a4a22; --sub:#8a5c33;
+    --btn:#b8591b; --btnsh:#8a3f12; --btn2:#946338; --btn2sh:#6e4626;
+    --dis:#cbb69f; --dissh:#b09e8a;
+    --card:#fff7ea; --cardtx:#6b4223; --line:#efe0cb;
+  }
+  [data-theme="mint"] {
+    --page-a:#f0f8ee; --page-b:#d7eed6;
+    --board:#3f7a5a; --cellbg:rgba(255,255,255,.24);
+    --box:#2f6b4d; --text:#255c40; --sub:#3d7355;
+    --btn:#2f8a5f; --btnsh:#1e6344; --btn2:#3f7358; --btn2sh:#2a5140;
+    --dis:#bcd3c6; --dissh:#a3bcae;
+    --card:#f6fbf5; --cardtx:#255c40; --line:#dcecdf;
+  }
+  [data-theme="dusk"] {
+    --page-a:#1d2537; --page-b:#101625;
+    --board:#26314a; --cellbg:rgba(255,255,255,.10);
+    --box:#33405f; --text:#dfe6fb; --sub:#9fb0d4;
+    --btn:#4b5fb0; --btnsh:#33418a; --btn2:#3c4a6b; --btn2sh:#2a3550;
+    --dis:#39415c; --dissh:#2c3348;
+    --card:#1e2740; --cardtx:#dfe6fb; --line:#33405f;
+  }
+  [data-theme="berry"] {
+    --page-a:#fff0f6; --page-b:#ffd8e8;
+    --board:#9c3f6e; --cellbg:rgba(255,255,255,.22);
+    --box:#8a2f5e; --text:#7a1f4d; --sub:#8f4569;
+    --btn:#c03a75; --btnsh:#94285a; --btn2:#9c4a73; --btn2sh:#7a3659;
+    --dis:#d8b6c7; --dissh:#c39fb2;
+    --card:#fff5f9; --cardtx:#7a1f4d; --line:#f2dbe6;
+  }
+
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(160deg, var(--page-a), var(--page-b));
+    color: var(--text);
+    display: flex; justify-content: center;
+    user-select: none; -webkit-user-select: none;
+    touch-action: none; overscroll-behavior: none; overflow: hidden;
+    transition: background .3s ease;
+  }
+  #app {
+    width: 100%; max-width: 440px; height: 100%;
+    padding: 12px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; align-items: center;
+  }
+  h1 { margin: 2px 0 6px; color: var(--text); font-size: 23px; font-weight: 700; }
+
+  #dailyBar {
+    font-size: 12px; font-weight: 600; color: var(--sub);
+    margin: -2px 0 6px; display: none;
+  }
+
+  .top { display: flex; gap: 8px; width: 100%; }
+  .box {
+    flex: 1; background: var(--box); color: #fff; border-radius: 10px;
+    padding: 5px 8px; text-align: center;
+  }
+  .box small { display: block; font-size: 11px; opacity: .9; }
+  .box b { font-size: 20px; }
+
+  /* кнопка достижений в правом верхнем углу, напротив счёта */
+  .achbtn {
+    position: relative; flex: 0 0 54px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 21px; line-height: 1;
+  }
+  .achbtn i {
+    position: absolute; top: -6px; right: -6px; font-style: normal;
+    min-width: 17px; height: 17px; padding: 0 4px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 9px; font-size: 10px; font-weight: 800; line-height: 1;
+    background: #fff; color: #5a3a1a;
+    box-shadow: 0 1px 3px rgba(0,0,0,.35);
+  }
+  .achbtn i.hide { display: none; }
+
+  #board {
+    position: relative; width: min(100%, 42vh); aspect-ratio: 1 / 1;
+    flex: 0 0 auto; margin-top: 10px;
+    border-radius: 14px; background: var(--board);
+    transition: box-shadow .2s ease, background .3s ease;
+  }
+  #board.alert { box-shadow: 0 0 0 3px rgba(214,60,60,.45), 0 0 20px rgba(214,60,60,.28); }
+
+  #bg, #tiles, #pop { position: absolute; inset: 0; }
+  #tiles, #pop { pointer-events: none; }
+  #pop { overflow: hidden; border-radius: 14px; }
+
+  .cell { position: absolute; border-radius: 10px; background: var(--cellbg); }
+
+  .tile {
+    position: absolute; display: flex;
+    align-items: center; justify-content: center;
+    line-height: 1; border-radius: 10px;
+    box-shadow: 0 3px 0 rgba(0,0,0,.16);
+    transition: transform .11s ease-out;
+    will-change: transform;
+  }
+  .tile.appear { animation: pop .18s ease-out; }
+  @keyframes pop {
+    from { transform: var(--t) scale(.55); opacity: .35; }
+    to   { transform: var(--t) scale(1);   opacity: 1; }
+  }
+  #tiles.no-anim .tile { transition: none; }
+
+  #danger {
+    position: absolute; top: 5px; right: 8px; font-size: 17px;
+    opacity: 0; transition: opacity .2s; pointer-events: none;
+    filter: drop-shadow(0 1px 3px rgba(0,0,0,.55));
+  }
+  #danger.on { opacity: 1; animation: dangerPulse 1.1s ease-in-out infinite; }
+  @keyframes dangerPulse {
+    0%,100% { transform: scale(1); }
+    50%     { transform: scale(1.18); }
+  }
+
+  .gain {
+    position: absolute; transform: translate(-50%, 0);
+    font-size: 15px; font-weight: 800; color: #fff;
+    text-shadow: 0 1px 3px rgba(0,0,0,.55);
+    animation: floatUp .7s ease-out forwards;
+  }
+  @keyframes floatUp {
+    0%   { opacity: 0; transform: translate(-50%, 6px) scale(.8); }
+    25%  { opacity: 1; transform: translate(-50%, -2px) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -26px) scale(1); }
+  }
+
+  #hintArrow {
+    position: absolute; inset: 0; display: flex;
+    align-items: center; justify-content: center;
+    font-size: 64px; color: #fff; pointer-events: none;
+    text-shadow: 0 2px 14px rgba(0,0,0,.5);
+    opacity: 0; transition: opacity .18s;
+  }
+  #hintArrow.on { opacity: .92; animation: hintPulse .9s ease-in-out infinite; }
+  @keyframes hintPulse {
+    0%,100% { transform: scale(1); }
+    50%     { transform: scale(1.16); }
+  }
+
+  /* прогресс до цели */
+  .bar {
+    width: min(100%, 42vh); height: 7px; margin-top: 8px;
+    background: rgba(160,112,63,.3); border-radius: 4px; overflow: hidden;
+  }
+  .bar i {
+    display: block; height: 100%; width: 0%;
+    background: linear-gradient(90deg, #f0a03a, #c9a227);
+    border-radius: 4px; transition: width .3s ease-out;
+  }
+
+  #msg {
+    min-height: 32px; margin-top: 4px; text-align: center;
+    color: var(--text); font-weight: 600; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .toolbar { display: flex; gap: 10px; margin-top: 6px; flex-wrap: wrap; justify-content: center; }
+  .toolbar button { min-width: 74px; min-height: 48px; font-size: 19px; padding: 10px 14px; }
+  .toolbar #home { background: var(--btn2); box-shadow: 0 3px 0 var(--btn2sh); }
+  .toolbar #home:active { box-shadow: 0 1px 0 var(--btn2sh); }
+  button {
+    background: var(--btn); color: #fff; border: 0; border-radius: 10px;
+    padding: 11px 13px; font-size: 15px; font-weight: 600; cursor: pointer;
+    box-shadow: 0 3px 0 var(--btnsh); font-family: inherit;
+  }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--btnsh); }
+  button:disabled {
+    background: var(--dis); box-shadow: 0 3px 0 var(--dissh); cursor: default; opacity: .65;
+  }
+  button:disabled:active { transform: none; box-shadow: 0 3px 0 var(--dissh); }
+  button.small { padding: 9px 11px; font-size: 15px; background: var(--btn2); box-shadow: 0 3px 0 var(--btn2sh); }
+  button.small:active { box-shadow: 0 1px 0 var(--btn2sh); }
+  button.on { background: var(--btnsh); box-shadow: inset 0 2px 0 rgba(0,0,0,.25); }
+
+  .menulist {
+    display: flex; flex-direction: column; gap: 7px; margin: 2px 0 12px;
+    flex: 0 1 auto; min-height: 0; overflow-y: auto;
+  }
+  .menulist button {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    text-align: left; padding: 11px 14px; font-size: 15px;
+    background: var(--btn2); box-shadow: 0 3px 0 var(--btn2sh);
+  }
+  .menulist button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--btn2sh); }
+  .menulist .mi { flex: 0 0 22px; width: 22px; text-align: center; font-size: 17px; }
+  .menulist .mt { flex: 1; }
+  .menulist .mv { font-size: 13px; font-weight: 800; opacity: .92; }
+  /* тонкая линия отделяет главное действие от настроек и настроек от данных */
+.menulist .msep { flex: 0 0 1px; height: 1px; background: var(--line); margin: 2px; }
+  /* Заголовки групп в меню */
+  .menulist .mgroup {
+    font-size: 11px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase;
+    color: var(--sub); padding: 4px 14px 0; margin-top: 2px;
+  }
+
+  /* «Новая игра» — главное действие, поэтому заметно выделяется */
+  .menulist button.primary {
+    padding: 13px 14px; font-size: 16px; font-weight: 800; letter-spacing: .2px;
+    border: 1px solid rgba(255,255,255,.28);
+    background:
+      linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 60%),
+      var(--btn);
+    box-shadow: 0 4px 0 var(--btnsh), 0 7px 16px rgba(0,0,0,.16);
+  }
+  .menulist button.primary .mi { font-size: 19px; }
+  .menulist .mgo { font-size: 15px; font-weight: 800; opacity: .8; }
+  .menulist button.primary:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--btnsh); }
+
+  /* "Продолжить" — вторая по значимости кнопка, выглядит как primary */
+  .menulist button.resume {
+    padding: 11px 14px; font-size: 15px; font-weight: 700; letter-spacing: .2px;
+    border: 1px solid rgba(255,255,255,.18);
+    background:
+      linear-gradient(180deg, rgba(255,255,255,.15), rgba(255,255,255,0) 60%),
+      var(--btn);
+    box-shadow: 0 3px 0 var(--btnsh);
+  }
+  .menulist button.resume .mi { font-size: 17px; }
+  .menulist button.resume:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--btnsh); }
+
+  /* Кнопка выхода — в самом низу, приглушённый красный оттенок */
+  .menulist button.exit-btn {
+    background: #7a2d2d;
+    box-shadow: 0 3px 0 #5a1f1f;
+    font-weight: 700;
+  }
+  .menulist button.exit-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #5a1f1f; }
+  [data-theme="mint"] .menulist button.exit-btn { background: #5a1f1f; box-shadow: 0 3px 0 #3d1414; }
+  [data-theme="dusk"] .menulist button.exit-btn { background: #8a3a3a; box-shadow: 0 3px 0 #5a2222; }
+  [data-theme="berry"] .menulist button.exit-btn { background: #7a2d3d; box-shadow: 0 3px 0 #4a1a25; }
+
+  /* экран проигрыша */
+  .overcard { text-align: center; }
+  .overcard .oemo { font-size: 46px; line-height: 1; margin: 0 0 6px; }
+  .overcard h2 { margin: 0 0 10px; font-size: 18px; }
+  .overcard .orow {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 15px;
+  }
+  .overcard .orow b { font-size: 17px; }
+  .overcard .oacts { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 8px; }
+  .overcard .oacts button {
+    width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 14px; background: var(--btn2); box-shadow: 0 3px 0 var(--btn2sh);
+  }
+  .overcard .oacts button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--btn2sh); }
+  .overcard .oacts button.primary {
+    font-weight: 800;
+    background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,0) 60%), var(--btn);
+    box-shadow: 0 4px 0 var(--btnsh);
+  }
+  .overcard .oacts button.primary:active { box-shadow: 0 2px 0 var(--btnsh); }
+  .overcard .quiet {
+    width: 100%; padding: 8px; background: transparent; color: var(--cardtx);
+    box-shadow: none; opacity: .7; font-size: 14px;
+  }
+
+  /* модалки */
+  .sheet {
+    position: fixed; inset: 0; background: rgba(20,12,8,.55);
+    display: none; align-items: center; justify-content: center; z-index: 10;
+    padding: 16px;
+  }
+  .sheet.on { display: flex; }
+  #statsPanel, #themeSheet { z-index: 20; }
+  .card {
+    background: var(--card); border-radius: 16px; padding: 16px 18px;
+    max-width: 360px; width: 100%; color: var(--cardtx);
+    box-shadow: 0 12px 40px rgba(0,0,0,.35);
+    max-height: 86vh; display: flex; flex-direction: column;
+  }
+  .card h2 { margin: 0 0 12px; font-size: 19px; }
+  .card .row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 15px;
+  }
+  .card .row b { color: var(--cardtx); }
+
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .card .tab {
+    flex: 1; width: auto; margin: 0; background: transparent; color: var(--cardtx);
+    border: 1px solid var(--line); box-shadow: none; padding: 7px 4px; font-size: 13px;
+    border-radius: 9px; opacity: .8;
+  }
+  .card .tab:active { transform: none; box-shadow: none; }
+  .card .tab.on { background: var(--btn); color: #fff; border-color: transparent; box-shadow: 0 2px 0 var(--btnsh); opacity: 1; }
+
+  .tabpane { display: none; overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1; min-height: 0; }
+  .tabpane.on { display: block; }
+
+  .achlist, .histlist { display: flex; flex-direction: column; }
+  .ach { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); opacity: .45; }
+  .ach.on { opacity: 1; }
+  .ach .achi { font-size: 20px; width: 26px; flex: 0 0 26px; text-align: center; filter: grayscale(1); }
+  .ach.on .achi { filter: none; }
+.ach b { display: block; font-size: 14px; }
+.ach small { display: block; font-size: 12px; opacity: .8; }
+.achtx { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .ach .achst { margin-left: auto; color: var(--btn); font-weight: 800; flex: 0 0 auto; }
+  .histrow { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .empty { padding: 14px 0; font-size: 14px; opacity: .7; }
+
+  .sparkwrap { margin-top: 12px; }
+  .sparkcap { font-size: 12px; opacity: .7; margin-bottom: 4px; }
+  #spark { width: 100%; height: 90px; display: block; }
+
+  .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .chip {
+    color: #fff; font-size: 14px; padding: 18px 8px; border-radius: 12px;
+    text-shadow: 0 1px 3px rgba(0,0,0,.5); box-shadow: 0 3px 0 rgba(0,0,0,.18);
+  }
+  .chip.on { outline: 3px solid var(--btn); outline-offset: 2px; }
+
+  .card > button { margin-top: 14px; width: 100%; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 12px);
+    background: rgba(35,22,14,.93); color: #fff; font-size: 14px; font-weight: 600;
+    padding: 10px 16px; border-radius: 12px; max-width: 86vw; text-align: center;
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 30;
+  }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  .upd {
+    position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top));
+    transform: translateX(-50%); display: none; align-items: center; gap: 10px;
+    background: var(--btn); color: #fff; padding: 8px 10px 8px 14px;
+    border-radius: 12px; font-size: 14px; font-weight: 600; z-index: 30;
+    box-shadow: 0 8px 24px rgba(0,0,0,.3); white-space: nowrap;
+  }
+  .upd.on { display: flex; }
+  .upd button { padding: 6px 12px; font-size: 14px; background: rgba(255,255,255,.22); box-shadow: none; }
+
+  .hint { margin-top: 6px; color: var(--sub); font-size: 12px; text-align: center; }
+
+  @media (max-height: 600px) {
+    h1 { font-size: 19px; margin: 0 0 4px; }
+    #board, .bar { width: min(100%, 40vh); }
+    .hint { display: none; }
+    button { padding: 9px 11px; }
+    .card { padding: 12px 14px; }
+    .menulist { gap: 6px; }
+    .menulist button { padding: 10px 12px; }
+    .menulist .msep { margin: 1px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; }
+    .tile, .bar i, #board, .toast { transition: none !important; }
+    .gain { animation: fadeOnly .7s ease-out forwards !important; }
+    @keyframes fadeOnly { 0% { opacity: 0 } 25% { opacity: 1 } 100% { opacity: 0 } }
+  }
+
+  /* ── мосты, события, карточка кота ── */
+  #bridges { position: absolute; inset: 0; pointer-events: none; }
+  .bridge {
+    position: absolute; pointer-events: auto; border: 0; border-radius: 50%;
+    background: rgba(255,255,255,.85); color: var(--text); font-size: 13px; line-height: 1;
+    box-shadow: 0 1px 3px rgba(0,0,0,.3); cursor: pointer; padding: 0;
+  }
+  .bridge.hot { background: #fff3c4; animation: pulse 1.4s ease-in-out infinite; }
+  .bridge.used { opacity: .35; cursor: default; }
+  @keyframes pulse { 0%,100% { transform: scale(1) } 50% { transform: scale(1.12) } }
+  .evt {
+    position: absolute; font-size: 22px; pointer-events: none;
+    animation: evtUp 1.1s ease-out forwards;
+  }
+  @keyframes evtUp { 0% { opacity: 0; transform: translateY(6px) scale(.6) } 25% { opacity: 1; transform: scale(1.1) } 100% { opacity: 0; transform: translateY(-18px) } }
+  .evpill {
+    position: absolute; top: -10px; left: 50%; transform: translate(-50%, -100%);
+    background: var(--box); color: #fff; font-size: 12px; padding: 4px 10px; border-radius: 999px;
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; white-space: nowrap;
+  }
+  .evpill.on { opacity: 1; transform: translate(-50%, -110%); }
+  .zenov {
+    position: absolute; left: 10px; right: 10px; bottom: 10px; text-align: center;
+    background: var(--card); color: var(--cardtx); padding: 8px 12px; border-radius: 10px;
+    font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.25);
+    opacity: 0; transform: translateY(8px); pointer-events: none; transition: .3s;
+  }
+  .zenov.on { opacity: 1; transform: translateY(0); }
+  .cc {
+    position: fixed; left: 50%; top: 14px; transform: translate(-50%, -140%);
+    display: flex; align-items: center; gap: 10px; z-index: 60;
+    background: var(--card); color: var(--cardtx); border-radius: 14px;
+    padding: 10px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.25);
+    transition: transform .35s cubic-bezier(.2,.9,.3,1.2); pointer-events: none;
+  }
+  .cc.on { transform: translate(-50%, 0); }
+  .cc-i { font-size: 34px; }
+  .cc small { display: block; font-size: 11px; opacity: .75; }
+  .cc b { font-size: 16px; }
+  .histrow b { font-variant-numeric: tabular-nums; }
+  @media (prefers-reduced-motion: reduce) {
+    .bridge.hot, .evt { animation: none; }
+    .cc, .evpill, .zenov { transition: none; }
+  }
+  #intro {
+    position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center;
+    background: var(--page-a); transition: opacity .5s ease;
+  }
+  #intro.gone { opacity: 0; pointer-events: none; }
+  .ibox { position: relative; width: 120px; height: 120px; }
+  .ibox .ico { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 96px; z-index: 2; animation: boxLid 1.2s ease forwards; }
+  .ibox .cat { position: absolute; left: 50%; top: 40%; transform: translate(-50%, 0) scale(0); font-size: 56px; opacity: 0; animation: catOut .8s .5s cubic-bezier(.2,.9,.3,1.3) forwards; }
+  @keyframes boxLid { 0% { transform: translateY(0) } 70% { transform: translateY(-10px) } 100% { transform: translateY(-40px); opacity: 0 } }
+  @keyframes catOut { 0% { opacity: 0; transform: translate(-50%, 0) scale(0) } 100% { opacity: 1; transform: translate(-50%, -30px) scale(1) } }
+  @media (prefers-reduced-motion: reduce) { .ibox .ico, .ibox .cat { animation: none; } .ibox .cat { opacity: 1; transform: translate(-50%, -30px); } }
+    .topbox { margin: 10px 0; }
+  .topbox ol { margin: 6px 0 0; padding-left: 22px; font-variant-numeric: tabular-nums; }
+  .topbox li { padding: 3px 0; }
+  </style>
+</head>
+<body>
+<div id="intro"><div class="ibox"><span class="ico">📦</span><span class="cat">🐱</span></div></div>
+<div id="app">
+  <h1>🐱 Котики <span id="goal">2048</span></h1>
+  <div id="dailyBar"></div>
+
+  <div class="top">
+    <div class="box"><small>Счёт</small><b id="score">0</b></div>
+    <div class="box"><small>Рекорд</small><b id="best">0</b></div>
+    <button id="achBtn" class="achbtn" aria-label="Достижения">🏆<i id="achBadge" class="hide">0</i></button>
+  </div>
+
+  <div id="board">
+    <div id="bg"></div>
+    <div id="tiles"></div>
+    <div id="pop"></div>
+    <div id="hintArrow"></div>
+    <div id="danger"></div>
+    <div id="bridges"></div>
+    <div id="evStar" class="evpill">⭐ Звезда</div>
+    <div id="evMirror" class="evpill">⇆ Зеркало</div>
+    <div id="evBoom" class="evpill">💥 Взрыв ряда</div>
+    <div id="zenEl" class="zenov">Поле заполнено. Рай не даёт уйти</div>
+    <div id="catCard" class="cc"><span class="cc-i">🐱</span><div><small>Новый обитатель</small><b></b></div></div>
+  </div>
+
+  <div class="bar"><i id="progress"></i></div>
+  <div id="msg"></div>
+
+  <div class="toolbar">
+    <button id="undo" disabled aria-label="Отменить ход">↩</button>
+    <button id="hint" aria-label="Подсказка">💡</button>
+    <button id="home" aria-label="Меню" aria-expanded="false" aria-controls="menuSheet">🏠</button>
+  </div>
+
+  <div class="hint">Свайпайте по полю. 💡 подскажет ход, 🏠 откроет меню.</div>
+</div>
+
+<div id="statsPanel" class="sheet">
+  <div class="card">
+    <div class="tabs">
+      <button class="tab on" id="tab-stats">Статистика</button>
+      <button class="tab" id="tab-hist">История</button>
+      <button class="tab" id="tab-ach">Награды</button>
+    </div>
+    <div class="tabpane on" id="pane-stats">
+      <div class="row"><span>Партий завершено</span><b id="stPlayed">0</b></div>
+      <div class="row"><span>Побед</span><b id="stWins">0</b></div>
+      <div class="row"><span>Лучший котик</span><b id="stTile">—</b></div>
+      <div class="row"><span>Рекорд (этот режим)</span><b id="stBest">0</b></div>
+      <div class="row"><span>Серия челленджа</span><b id="stStreak">—</b></div>
+      <div class="row"><span>Достижения</span><b id="stAch">0 / 12</b></div>
+      <div class="row"><span>Мостов использовано</span><b id="stBridges">0</b></div>
+      <div class="row"><span>Взрывов</span><b id="stBooms">0</b></div>
+      <div class="topbox"><div class="sparkcap">Топ дня (ежедневный сетап)</div><ol id="dailyTop"></ol></div>
+      <div class="sparkwrap">
+        <div class="sparkcap">Очки по ходам</div>
+        <canvas id="spark" width="620" height="120"></canvas>
+      </div>
+    </div>
+    <div class="tabpane" id="pane-hist">
+      <div id="histList" class="histlist"></div>
+      <button id="replayBtn">▶ Повторить партию</button>
+    </div>
+    <div class="tabpane" id="pane-ach">
+      <div id="achList" class="achlist"></div>
+    </div>
+    <button id="statsClose">Закрыть</button>
+  </div>
+</div>
+
+<div id="themeSheet" class="sheet">
+  <div class="card">
+    <h2>🎨 Тема поля</h2>
+    <div id="themeList" class="chips"></div>
+    <button id="themeClose">Закрыть</button>
+  </div>
+</div>
+
+<div id="menuSheet" class="sheet">
+  <div class="card">
+    <h2>🐾 Меню</h2>
+    <div id="menuList" class="menulist">
+      <div class="mgroup">Игра</div>
+      <button id="restart" class="primary"><span class="mi">↻</span><span class="mt">Новая игра</span><span class="mgo">→</span></button>
+      <button id="resume" class="resume"><span class="mi">▶</span><span class="mt">Продолжить</span><span class="mgo">→</span></button>
+      <div class="mgroup">Настройки</div>
+      <button id="mode"><span class="mi">🔀</span><span class="mt">Поле</span><b id="modeVal" class="mv">4×4</b></button>
+      <button id="daily"><span class="mi">🗓</span><span class="mt">Челлендж</span><b id="dailyVal" class="mv">выкл</b></button>
+      <button id="zen" class="on-off"><span class="mi">🧘</span><span class="mt">Рай без проигрыша</span><b id="zenVal" class="mv">выкл</b></button>
+      <button id="events" class="on-off"><span class="mi">✨</span><span class="mt">События поля</span><b id="eventsVal" class="mv">выкл</b></button>
+      <button id="theme"><span class="mi">🎨</span><span class="mt">Тема</span><b id="themeVal" class="mv">classic</b></button>
+      <button id="sound"><span class="mi" id="soundIcon">🔊</span><span class="mt">Звук</span><b id="soundVal" class="mv">вкл</b></button>
+      <div class="mgroup">Данные</div>
+      <button id="stats"><span class="mi">📊</span><span class="mt">Статистика</span></button>
+      <button id="share"><span class="mi">📤</span><span class="mt">Поделиться</span></button>
+      <button id="exitApp" class="exit-btn"><span class="mi">⏻</span><span class="mt">Выход</span></button>
+    </div>
+    <button id="menuClose">Закрыть</button>
+  </div>
+</div>
+
+<div id="overSheet" class="sheet">
+  <div class="card overcard">
+    <div class="oemo" id="ovEmo">😿</div>
+    <h2 id="ovTitle">Ходов больше нет</h2>
+    <div class="orow"><span>Счёт</span><b id="ovScore">0</b></div>
+    <div class="orow"><span>Лучший котик</span><b id="ovCat">—</b></div>
+    <div class="orow"><span>Ходов</span><b id="ovMoves">0</b></div>
+    <div class="orow"><span>Стиль</span><b><i id="ovStyleIco">🐾</i> <span id="ovStyle">—</span></b></div>
+    <div class="oacts">
+      <button id="ovUndo" class="primary">↩ Отменить ход</button>
+      <button id="ovRestart">🔄 Заново</button>
+      <button id="ovReplay">▶ Повтор партии</button>
+    </div>
+    <button id="ovClose" class="quiet">Закрыть</button>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+<div id="upd" class="upd"><span>Есть обновление</span><button id="updBtn">Обновить</button></div>
+
+<script>
+// ═══════════════ настройки ═══════════════
+const MODES = {
+  4: { n: 4, target: 2048 },
+  5: { n: 5, target: 4096 }
+};
+
+const PAD = 8;
+const GAP = 8;
+let REDUCE = false;
+try {
+  REDUCE = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+} catch (e) {}
+let SLIDE = REDUCE ? 0 : 110;
+
+const CATS = {
+  1: '🐱', 2: '😺', 3: '😸', 4: '😻', 5: '😹', 6: '🙀',
+  7: '😼', 8: '😽', 9: '🐈', 10: '🐈‍⬛', 11: '👑', 12: '🦁'
+};
+
+// рампа цветов; 512 и 1024 разведены сильнее, 4096 — новый финал
+const THEMES = {
+  classic: {
+    name: 'Классика', bg: '#a0703f',
+    tiles: ['#F3E6CB', '#F7C96F', '#F09E3A', '#DD7326', '#B8461E',
+            '#9B3530', '#74304C', '#522C60', '#2C6E63', '#26437D',
+            '#C9A227', '#5B2E8F']
+  },
+  mint: {
+    name: 'Мята', bg: '#3f7a5a',
+    tiles: ['#EAF3E6', '#CBE4B8', '#A6D28E', '#7CBB6E', '#529E5B',
+            '#2F8455', '#1C6B4F', '#155345', '#10403A', '#0C2E2C',
+            '#D9A93A', '#0A4A3E']
+  },
+  dusk: {
+    name: 'Ночь', bg: '#26314a',
+    tiles: ['#E8EAF6', '#C5CDEA', '#9BA9DB', '#7386C8', '#5566B4',
+            '#454D9C', '#3D3A86', '#3A2E6F', '#33255A', '#2A1C46',
+            '#E0B54A', '#241242']
+  },
+  berry: {
+    name: 'Ягода', bg: '#9c3f6e',
+    tiles: ['#FDEDF3', '#F9CBDD', '#F3A0C0', '#EA6FA0', '#D9407F',
+            '#BC2A70', '#9C1E63', '#7B1753', '#5C1144', '#420C34',
+            '#E5B94A', '#5A0F3C']
+  }
+};
+
+let THEME = 'classic';
+let TILES = THEMES.classic.tiles;
+
+const DIRS = ['up', 'down', 'left', 'right'];
+const VECTORS = {
+  up:    { r: -1, c: 0 },
+  down:  { r:  1, c: 0 },
+  left:  { r:  0, c: -1 },
+  right: { r:  0, c:  1 }
+};
+
+// ═══════════════ состояние ═══════════════
+let N = 4;
+let TARGET = 2048;
+
+let cells = [];              // N×N: {id, value, r, c, el} | null
+let score = 0;
+let best = 0;
+let won = false, over = false;
+let animating = false;
+let pendingDir = null;
+let undoState = null;
+let nextId = 1;
+let CELL = 60;
+let muted = false;
+let moves = 0;               // ходов в текущей партии
+let hintsUsed = 0;           // подсказок за партию
+let undone = false;          // пользовались ли отменой хода
+let mvStr = '';              // запись ходов для повтора: U/D/L/R
+let spStr = '';              // запись спавнов: <индекс base36><2|4>
+let series = [];             // очки по ходам (для графика)
+let startV = null;           // поле на старте партии (для повтора)
+let lastSeries = [];         // серия прошлой партии
+let dailyMode = false;       // ежедневный челлендж
+let seeded = false;          // детерминированный генератор
+let rngState = 0;
+let replay = null;           // идущий повтор
+let replayHold = false;      // повтор закончился, поле нельзя двигать
+let replayTimer = 0;
+let toastTimer = 0;
+let hintDir = null;
+let gen = 0;                                 // номер партии: старые таймеры отменяются
+// ── состояние механик ──
+let zenMode = false;                         // рай без проигрыша
+let zenCleanUsed = false, zenExitUsed = false;
+let bridgesUsed = 0;                          // сколько мостов использовано
+let starNext = 0;                            // звезда готова к следующему слиянию
+let mirrorLeft = 0;                          // ходов зеркального режима осталось
+let boomLeft = 0;                            // взрыв доступен
+let evMode = false;                           // события поля как отдельный режим
+let bigMerges = 0, bestCombo = 0;            // для стиля игры
+let lastEvAt = { star: -99, mirror: -99, boom: -99 };
+let evTimers = {};
+let undoAfterOver = 0;
+let SEEN_CATS = [];
+try { SEEN_CATS = JSON.parse(localStorage.getItem('cats2048seen') || '[]'); if (!Array.isArray(SEEN_CATS)) SEEN_CATS = []; } catch (e) { SEEN_CATS = []; }
+const CAT_NAMES = { 2: 'Пушистик', 4: 'Мурка', 8: 'Плюш', 16: 'Барсик', 32: 'Тигрёнок', 64: 'Клёпа', 128: 'Рыжик', 256: 'Марсик', 512: 'Барон', 1024: 'Король Кот', 2048: 'Сфинкс', 4096: 'Лев' };
+let ccEl = null, bridgeLayer = null, zenEl = null;
+
+// ═══════════════ DOM ═══════════════
+const boardEl = document.getElementById('board');
+const bgEl = document.getElementById('bg');
+const tilesEl = document.getElementById('tiles');
+const popEl = document.getElementById('pop');
+const hintEl = document.getElementById('hintArrow');
+const scoreEl = document.getElementById('score');
+const bestEl = document.getElementById('best');
+const msgEl = document.getElementById('msg');
+const undoBtn = document.getElementById('undo');
+const hintBtn = document.getElementById('hint');
+const soundBtn = document.getElementById('sound');
+const modeBtn = document.getElementById('mode');
+const statsBtn = document.getElementById('stats');
+const progressEl = document.getElementById('progress');
+const goalEl = document.getElementById('goal');
+const statsPanel = document.getElementById('statsPanel');
+const themeSheet = document.getElementById('themeSheet');
+const themeList = document.getElementById('themeList');
+const dangerEl = document.getElementById('danger');
+const dailyBar = document.getElementById('dailyBar');
+const dailyBtn = document.getElementById('daily');
+const shareBtn = document.getElementById('share');
+const themeBtn = document.getElementById('theme');
+const toastEl = document.getElementById('toast');
+const menuSheet = document.getElementById('menuSheet');
+const menuList = document.getElementById('menuList');
+const homeBtn = document.getElementById('home');
+const achBtnEl = document.getElementById('achBtn');
+const achBadge = document.getElementById('achBadge');
+const overSheet = document.getElementById('overSheet');
+const updBar = document.getElementById('upd');
+ccEl = document.getElementById('catCard');
+bridgeLayer = document.getElementById('bridges');
+zenEl = document.getElementById('zenEl');
+
+// ═══════════════ звук и вибрация ═══════════════
+let actx = null;
+
+function audioCtx() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  if (!actx) actx = new AC();
+  if (actx.state === 'suspended' && actx.resume) actx.resume();
+  return actx;
+}
+
+function chord(level) {
+  if (muted) return;
+  const ctx = audioCtx();
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  const base = 260 * Math.pow(1.05, level * 3);
+  [1, 1.25, 1.5].forEach((k, i) => {
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = base * k;
+    const t0 = t + i * 0.05;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.18, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t0); o.stop(t0 + 0.52);
+  });
+}
+
+function blip(level, big) {
+  if (muted) return;
+  const ctx = audioCtx();
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = big ? 'sine' : 'triangle';
+  osc.frequency.value = 260 * Math.pow(1.05, level * 3) * (big ? 1.5 : 1);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(big ? 0.24 : 0.16, t + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + (big ? 0.3 : 0.13));
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(t);
+  osc.stop(t + (big ? 0.32 : 0.15));
+}
+
+function buzz(ms) {
+  if (muted) return;
+  if (typeof navigator !== 'undefined' && navigator.vibrate) {
+    try { navigator.vibrate(ms); } catch (e) {}
+  }
+}
+
+// разблокировка звука по первому касанию (требование iOS)
+function unlockAudio() {
+  if (!muted) audioCtx();
+  window.removeEventListener('touchstart', unlockAudio);
+  window.removeEventListener('keydown', unlockAudio);
+  window.removeEventListener('mousedown', unlockAudio);
+}
+window.addEventListener('touchstart', unlockAudio, { passive: true });
+window.addEventListener('keydown', unlockAudio);
+window.addEventListener('mousedown', unlockAudio);
+
+// ═══════════════ сетка ═══════════════
+const levelOf = v => Math.max(1, Math.min(Math.round(Math.log2(v)), 12));
+const xy = (r, c) => [PAD + c * (CELL + GAP), PAD + r * (CELL + GAP)];
+
+function measure() {
+  const w = boardEl.clientWidth;
+  CELL = (w - PAD * 2 - GAP * (N - 1)) / N;
+}
+
+function buildBackground() {
+  bgEl.innerHTML = '';
+  for (let r = 0; r < N; r++)
+    for (let c = 0; c < N; c++) {
+      const d = document.createElement('div');
+      d.className = 'cell';
+      const [x, y] = xy(r, c);
+      d.style.cssText = `left:${x}px;top:${y}px;width:${CELL}px;height:${CELL}px`;
+      bgEl.appendChild(d);
+    }
+}
+
+function sizeTile(el) {
+  el.style.width = CELL + 'px';
+  el.style.height = CELL + 'px';
+  el.style.fontSize = (CELL * 0.72) + 'px';
+}
+
+function place(tile, instant) {
+  const [x, y] = xy(tile.r, tile.c);
+  const t = `translate(${x}px,${y}px)`;
+  tile.el.style.setProperty('--t', t);
+  if (instant) {
+    tile.el.style.transition = 'none';
+    tile.el.style.transform = t;
+    void tile.el.offsetWidth;
+    tile.el.style.transition = '';
+  } else {
+    tile.el.style.transform = t;
+  }
+}
+
+function paint(tile) {
+  const k = levelOf(tile.value);
+  tile.el.textContent = CATS[k] || CATS[12];
+  tile.el.style.background = TILES[k - 1];
+}
+
+function createTile(r, c, value, isNew) {
+  const el = document.createElement('div');
+  el.className = 'tile';
+  sizeTile(el);
+  const tile = { id: nextId++, value, r, c, el };
+  paint(tile);
+  place(tile, true);
+  if (isNew) {
+    el.classList.add('appear');
+    setTimeout(() => el.classList.remove('appear'), 220);
+  }
+  tilesEl.appendChild(el);
+  return tile;
+}
+
+// ═══════════════ модель ═══════════════
+const emptyCells = () => Array.from({ length: N }, () => Array(N).fill(null));
+
+function eachTile(fn) {
+  for (let r = 0; r < N; r++)
+    for (let c = 0; c < N; c++)
+      if (cells[r][c]) fn(cells[r][c]);
+}
+
+function valuesMatrix() {
+  return cells.map(row => row.map(t => (t ? t.value : 0)));
+}
+
+function freeCells() {
+  const out = [];
+  for (let r = 0; r < N; r++)
+    for (let c = 0; c < N; c++)
+      if (!cells[r][c]) out.push([r, c]);
+  return out;
+}
+
+function spawnRandom(reveal) {
+  const free = freeCells();
+  if (!free.length) return null;
+  const [r, c] = free[Math.floor(rand() * free.length)];
+  const value = rand() < 0.9 ? 2 : 4;
+  const tile = createTile(r, c, value, reveal);
+  cells[r][c] = tile;
+  return tile;
+}
+
+// ═══════════════ чистая механика (для игры и для поиска) ═══════════════
+function slideLine(line) {
+  const vals = line.filter(v => v);
+  const out = [];
+  let gain = 0;
+  for (let i = 0; i < vals.length; i++) {
+    if (vals[i] && vals[i] === vals[i + 1]) {
+      out.push(vals[i] * 2); gain += vals[i] * 2; i++;
+    } else out.push(vals[i]);
+  }
+  while (out.length < line.length) out.push(0);
+  return { out, gain };
+}
+
+const transposeM = m => m[0].map((_, c) => m.map(r => r[c]));
+const reverseM = m => m.map(r => r.slice().reverse());
+
+function moveMatrix(m, dir) {
+  const size = m.length;
+  let g = m.map(r => r.slice());
+
+  if (dir === 'up') g = transposeM(g);
+  if (dir === 'down') g = reverseM(transposeM(g));
+  if (dir === 'right') g = reverseM(g);
+
+  let gain = 0;
+  g = g.map(row => { const r = slideLine(row); gain += r.gain; return r.out; });
+
+  if (dir === 'up') g = transposeM(g);
+  if (dir === 'down') g = transposeM(reverseM(g));
+  if (dir === 'right') g = reverseM(g);
+
+  let moved = false;
+  for (let r = 0; r < size && !moved; r++)
+    for (let c = 0; c < size; c++)
+      if (g[r][c] !== m[r][c]) { moved = true; break; }
+
+  return { m: g, gain, moved };
+}
+
+// ═══════════════ ход в живой модели ═══════════════
+const inside = p => p.r >= 0 && p.r < N && p.c >= 0 && p.c < N;
+
+function findFarthest(pos, vec) {
+  let prev, cur = { r: pos.r, c: pos.c };
+  do {
+    prev = cur;
+    cur = { r: prev.r + vec.r, c: prev.c + vec.c };
+  } while (inside(cur) && !cells[cur.r][cur.c]);
+  return { farthest: prev, next: inside(cur) ? cur : null };
+}
+
+function buildTraversals(vec) {
+  const idx = [...Array(N).keys()];
+  const rows = idx.slice();
+  const cols = idx.slice();
+  if (vec.r === 1) rows.reverse();
+  if (vec.c === 1) cols.reverse();
+  return { rows, cols };
+}
+
+function computeMove(dir) {
+  const vec = VECTORS[dir];
+  const { rows, cols } = buildTraversals(vec);
+  const slides = [];
+  const absorbed = [];
+  const merges = [];
+  let gain = 0, moved = false;
+
+  eachTile(t => { t.merged = false; });
+
+  for (const r of rows) {
+    for (const c of cols) {
+      const tile = cells[r][c];
+      if (!tile) continue;
+
+      const { farthest, next } = findFarthest({ r, c }, vec);
+      const target = next ? cells[next.r][next.c] : null;
+
+      if (target && target.value === tile.value && !target.merged) {
+        target.value *= 2;
+        target.merged = true;
+        cells[r][c] = null;
+        absorbed.push({ tile, toR: next.r, toC: next.c });
+        merges.push({ tile: target, toR: next.r, toC: next.c, value: target.value });
+        gain += target.value;
+        moved = true;
+        continue;
+      }
+
+      if (farthest.r !== r || farthest.c !== c) {
+        cells[r][c] = null;
+        cells[farthest.r][farthest.c] = tile;
+        slides.push({ tile, toR: farthest.r, toC: farthest.c });
+        moved = true;
+      }
+    }
+  }
+  return { slides, absorbed, merges, gain, moved };
+}
+
+function canMove() {
+  for (let r = 0; r < N; r++)
+    for (let c = 0; c < N; c++) {
+      const t = cells[r][c];
+      if (!t) return true;
+      if (c + 1 < N && cells[r][c + 1] && cells[r][c + 1].value === t.value) return true;
+      if (r + 1 < N && cells[r + 1][c] && cells[r + 1][c].value === t.value) return true;
+    }
+  return false;
+}
+
+// ═══════════════ подсказка: expectimax ═══════════════
+function evalBoard(m) {
+  const size = m.length;
+  let empties = 0, smooth = 0, mono = 0, maxVal = 0, maxLog = 0;
+  const lg = m.map(row => row.map(v => (v ? Math.log2(v) : 0)));
+
+  for (let r = 0; r < size; r++)
+    for (let c = 0; c < size; c++) {
+      if (!m[r][c]) empties++;
+      if (m[r][c] > maxVal) { maxVal = m[r][c]; maxLog = lg[r][c]; }
+      if (c + 1 < size && m[r][c] && m[r][c + 1]) smooth -= Math.abs(lg[r][c] - lg[r][c + 1]);
+      if (r + 1 < size && m[r][c] && m[r + 1][c]) smooth -= Math.abs(lg[r][c] - lg[r + 1][c]);
+    }
+
+  for (let r = 0; r < size; r++) {
+    let up = 0, down = 0;
+    for (let c = 0; c < size - 1; c++) {
+      const a = lg[r][c], b = lg[r][c + 1];
+      if (a > b) up += b - a; else down += a - b;
+    }
+    mono += Math.max(up, down);
+  }
+  for (let c = 0; c < size; c++) {
+    let up = 0, down = 0;
+    for (let r = 0; r < size - 1; r++) {
+      const a = lg[r][c], b = lg[r + 1][c];
+      if (a > b) up += b - a; else down += a - b;
+    }
+    mono += Math.max(up, down);
+  }
+
+  const corners = [m[0][0], m[0][size - 1], m[size - 1][0], m[size - 1][size - 1]];
+  const corner = Math.max(...corners) === maxVal ? maxLog * 1.6 : 0;
+
+  return empties * 3.2 + smooth * 0.35 + mono * 1.0 + maxLog * 1.2 + corner;
+}
+
+function expectimax(m, depth, budget, isChance) {
+  budget.nodes++;
+
+  if (isChance) {
+    const empty = [];
+    for (let r = 0; r < m.length; r++)
+      for (let c = 0; c < m.length; c++)
+        if (!m[r][c]) empty.push([r, c]);
+    if (!empty.length || depth <= 0 || budget.nodes > budget.limit) return evalBoard(m);
+
+    let sum = 0;
+    for (const [r, c] of empty) {
+      for (const [val, p] of [[2, 0.9], [4, 0.1]]) {
+        const copy = m.map(row => row.slice());
+        copy[r][c] = val;
+        sum += p * expectimax(copy, depth - 1, budget, false);
+      }
+    }
+    return sum / empty.length;
+  }
+
+  if (depth <= 0 || budget.nodes > budget.limit) return evalBoard(m);
+
+  let best = -Infinity;
+  for (const dir of DIRS) {
+    const r = moveMatrix(m, dir);
+    if (!r.moved) continue;
+    const s = r.gain * 0.08 + expectimax(r.m, depth, budget, true);
+    if (s > best) best = s;
+  }
+  return best === -Infinity ? evalBoard(m) : best;
+}
+
+function bestMove() {
+  const m = valuesMatrix();
+  const budget = { nodes: 0, limit: N === 4 ? 22000 : 14000 };
+  const depth = N === 4 ? 3 : 2;
+
+  let best = null, bestScore = -Infinity;
+  for (const dir of DIRS) {
+    const r = moveMatrix(m, dir);
+    if (!r.moved) continue;
+    const s = r.gain * 0.08 + expectimax(r.m, depth, budget, true);
+    if (s > bestScore) { bestScore = s; best = dir; }
+  }
+  return best;
+}
+
+// ═══════════════ визуальная обратная связь ═══════════════
+function showGain(r, c, amount) {
+  if (!amount) return;
+  const [x, y] = xy(r, c);
+  const el = document.createElement('div');
+  el.className = 'gain';
+  el.textContent = '+' + amount;
+  el.style.left = (x + CELL / 2) + 'px';
+  el.style.top = (y + CELL * 0.12) + 'px';
+  popEl.appendChild(el);
+  setTimeout(() => el.remove(), 720);
+}
+
+function showHint(dir) {
+  if (!dir) { hintEl.classList.remove('on'); return; }
+  const arrows = { up: '↑', down: '↓', left: '←', right: '→' };
+  hintEl.textContent = arrows[dir];
+  hintEl.classList.add('on');
+  clearTimeout(showHint._t);
+  showHint._t = setTimeout(() => hintEl.classList.remove('on'), 2600);
+}
+
+function updateProgress() {
+  let maxV = 0;
+  eachTile(t => { if (t.value > maxV) maxV = t.value; });
+  const p = maxV ? Math.min(1, Math.log2(maxV) / Math.log2(TARGET)) : 0;
+  progressEl.style.width = (p * 100).toFixed(1) + '%';
+}
+
+function updateHud() {
+  scoreEl.textContent = score;
+  bestEl.textContent = best;
+  undoBtn.disabled = !undoState;
+  hintBtn.disabled = over;
+  goalEl.textContent = TARGET;
+  updateProgress();
+  updateDanger();
+  updateAchBadge();
+}
+
+function updateAchBadge() {
+  if (!achBadge) return;
+  const n = Object.keys(achState()).length;
+  achBadge.textContent = n;
+  cls(achBadge, 'hide', !n);
+}
+
+// ═══════════════ статистика ═══════════════
+function loadStats() {
+  try {
+    const s = JSON.parse(localStorage.getItem('cats2048stats') || '{}');
+    return {
+      played: s.played || 0, wins: s.wins || 0, bestTile: s.bestTile || 0,
+      dailyStreak: s.dailyStreak || 0, dailyLast: s.dailyLast || '', dailyDone: s.dailyDone || ''
+    };
+  } catch (e) {
+    return { played: 0, wins: 0, bestTile: 0, dailyStreak: 0, dailyLast: '', dailyDone: '' };
+  }
+}
+
+function saveStats(s) {
+  try { localStorage.setItem('cats2048stats', JSON.stringify(s)); } catch (e) {}
+}
+
+function bumpStats(field) {
+  const s = loadStats();
+  if (field === 'played') s.played++;
+  if (field === 'wins') s.wins++;
+  eachTile(t => { if (t.value > s.bestTile) s.bestTile = t.value; });
+  saveStats(s);
+}
+
+function renderStats() {
+  const s = loadStats();
+  setText('stPlayed', s.played);
+  setText('stWins', s.wins);
+  setText('stTile', s.bestTile ? s.bestTile : '—');
+  setText('stBest', best);
+  setText('stStreak', s.dailyStreak ? s.dailyStreak + ' дн.' : '—');
+  setText('stAch', Object.keys(achState()).length + ' / ' + ACH.length);
+  setText('stBridges', bridgesUsed);
+  const tl = byId('dailyTop');
+  if (tl) {
+    tl.innerHTML = '';
+    const rows = dailyTop();
+    if (!rows.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'Пока нет результатов'; tl.appendChild(li); }
+    rows.forEach(r => { const li = document.createElement('li'); li.textContent = r.s; tl.appendChild(li); });
+  }
+  setText('stBridges', st.bridges || 0);
+  setText('stBooms', st.booms || 0);
+  drawSpark();
+}
+
+// ═══════════════ сохранение ═══════════════
+const stateKey = () => dailyMode ? `cats2048daily_${dailyDate()}_${N}` : `cats2048state_${N}`;
+const bestKey  = () => `cats2048best_${N}`;
+
+function saveState() {
+  try {
+    localStorage.setItem(stateKey(), JSON.stringify({
+      v: valuesMatrix(), score, won, over,
+      moves, hints: hintsUsed, mv: mvStr, sp: spStr,
+      q: series.slice(-400), st: startV, a: rngState,
+      zen: zenMode, evMode, bridgesUsed, starNext, mirrorLeft, boomLeft
+    }));
+    localStorage.setItem(bestKey(), best);
+    localStorage.setItem('cats2048muted', muted ? '1' : '0');
+    localStorage.setItem('cats2048mode', String(N));
+    const s = loadStats();
+    eachTile(t => { if (t.value > s.bestTile) s.bestTile = t.value; });
+    saveStats(s);
+  } catch (e) {}
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(stateKey());
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    if (!Array.isArray(s.v) || s.v.length !== N) return null;
+    const ok = s.v.every(row => Array.isArray(row) && row.length === N &&
+      row.every(v => v === 0 || (Number.isInteger(v) && v >= 2)));
+    if (!ok) return null;
+    zenMode = !!s.zen;
+    if (typeof s.evMode === 'boolean') evMode = s.evMode;
+    bridgesUsed = s.bridgesUsed || (Array.isArray(s.bridges) ? s.bridges.length : 0);
+    starNext = s.starNext || 0;
+    mirrorLeft = s.mirrorLeft || 0;
+    boomLeft = s.boomLeft || 0;
+    return s;
+  } catch (e) { return null; }
+}
+
+// ═══════════════ отрисовка ═══════════════
+function rebuild(snapshot) {
+  gen++;
+  animating = false;
+  pendingDir = null;
+  tilesEl.classList.add('no-anim');
+  tilesEl.innerHTML = '';
+  popEl.innerHTML = '';
+  cells = emptyCells();
+  score = snapshot.score;
+  won = !!snapshot.won;
+  over = !!snapshot.over;
+  moves = snapshot.moves || 0;
+  hintsUsed = snapshot.hints || 0;
+  mvStr = snapshot.mv || '';
+  spStr = snapshot.sp || '';
+  series = Array.isArray(snapshot.q) ? snapshot.q.slice() : [score];
+  if (Array.isArray(snapshot.st)) startV = snapshot.st;
+  seeded = dailyMode;
+  if (dailyMode && typeof snapshot.a === 'number') rngState = snapshot.a;
+  for (let r = 0; r < N; r++)
+    for (let c = 0; c < N; c++) {
+      const v = snapshot.v[r][c];
+      if (v) cells[r][c] = createTile(r, c, v, false);
+    }
+  hintEl.classList.remove('on');
+  updateHud();
+  requestAnimationFrame(() => tilesEl.classList.remove('no-anim'));
+}
+
+function newGame() {
+  stopReplay();
+  closeOver();
+  replayHold = false;
+  measure();
+  buildBackground();
+  tilesEl.innerHTML = '';
+  popEl.innerHTML = '';
+  gen++;
+  animating = false;
+  cells = emptyCells();
+  score = 0; won = false; over = false;
+  undoState = null;
+  pendingDir = null;
+  hintDir = null;
+  hintEl.classList.remove('on');
+  msgEl.textContent = '';
+  moves = 0; hintsUsed = 0; undone = false;
+  mvStr = ''; spStr = ''; series = [0];
+  seeded = dailyMode;
+  rngState = dailyMode ? seedFrom('cats2048|' + dailyDate() + '|' + N) : 0;
+  spawnRandom(false);
+  spawnRandom(false);
+  startV = valuesMatrix();
+  starNext = 0; mirrorLeft = 0; boomLeft = 0;
+  lastEvAt = { star: -99, mirror: -99, boom: -99 };
+  Object.keys(evTimers).forEach(k => { clearTimeout(evTimers[k]); delete evTimers[k]; });
+  ['evStar', 'evMirror', 'evBoom'].forEach(id => cls(byId(id), 'on', false));
+  updateHud();
+  saveState();
+}
+
+// ═══════════════ ход ═══════════════
+function handle(dir) {
+  if (over) return;
+  if (replay || replayHold) { toast('▶ Идёт просмотр партии'); return; }
+  if (animating) { pendingDir = dir; return; }
+
+  hintEl.classList.remove('on');
+
+  const myGen = gen;
+  const snapshot = { v: valuesMatrix(), score, won, over, moves, hints: hintsUsed,
+                     mv: mvStr, sp: spStr, q: series.slice(), a: rngState };
+  const plan = computeMove(dir);
+  if (!plan.moved) {
+    eachTile(t => { t.merged = false; });
+    return;
+  }
+
+  undoState = snapshot;
+  score += plan.gain;
+  if (score > best) best = score;
+
+  for (const s of plan.slides) {
+    s.tile.r = s.toR; s.tile.c = s.toC;
+    place(s.tile, false);
+  }
+  for (const a of plan.absorbed) {
+    const [ax, ay] = xy(a.toR, a.toC);
+    a.tile.el.style.transform = `translate(${ax}px,${ay}px)`;
+  }
+
+  updateHud();
+  animating = true;
+
+  setTimeout(() => {
+    // партию сменили, пока шла анимация — молча выходим
+    if (myGen !== gen) return;
+    for (const m of plan.merges) {
+      paint(m.tile);
+      m.tile.el.classList.add('appear');
+      setTimeout(() => m.tile.el.classList.remove('appear'), 220);
+      showGain(m.toR, m.toC, m.value);
+    }
+    for (const a of plan.absorbed) a.tile.el.remove();
+
+    if (plan.merges.length) {
+      const top = Math.max(...plan.merges.map(m => Math.log2(m.value)));
+      blip(top, top >= 8);
+      if (top >= 8) buzz([14, 40, 14]);
+      if (plan.merges.some(m => m.value >= 512)) chord(top);
+      else buzz(8);
+    }
+
+    const spawned = zenMode ? null : spawnRandom(true);
+    moves++;
+    if (mirrorLeft > 0 && plan.moved) {
+      mirrorLeft--;
+      flipTilesH();
+    }
+    series.push(score);
+    if (mvStr.length < 4000) {
+      mvStr += ({ up: 'U', down: 'D', left: 'L', right: 'R' })[dir];
+      if (spawned) {
+        spStr += (spawned.r * N + spawned.c).toString(36) + (spawned.value === 4 ? '4' : '2');
+      }
+    }
+    if (plan.merges.length >= 3) unlock('combo3');
+    for (const m of plan.merges) {
+      catSeen(m.value);
+      if (m.value >= 256) bigMerges++;
+    }
+    if (plan.merges.length > bestCombo) bestCombo = plan.merges.length;
+
+    if (!won && cells.some(row => row.some(t => t && t.value >= TARGET))) {
+      won = true;
+      msgEl.textContent = '👑 Цель взята! Можно играть дальше';
+      blip(14, true);
+      buzz([10, 60, 10]);
+      if (dailyMode) bumpDailyStreak();
+    }
+    if (!canMove() && !zenMode) {
+      over = true;
+      msgEl.textContent = '😿 Ходов нет. Отмените ход или начните заново';
+      bumpStats('played');
+      if (won) bumpStats('wins');
+      pushHistory();
+    }
+
+    animating = false;
+    updateHud();
+    checkAch();
+    saveState();
+
+    if (over) { recordDailyScore(score); setTimeout(() => { if (over && !replay) showOver(); }, REDUCE ? 0 : 320); }
+
+    if (zenMode && !spawned && freeCells().length === 0) {
+      cls(zenEl, 'on', true);
+      setTimeout(() => cls(zenEl, 'on', false), 4200);
+    }
+    scheduleEvents();
+    drawBridges();
+
+    if (pendingDir && !over) {
+      const d = pendingDir;
+      pendingDir = null;
+      handle(d);
+    }
+  }, SLIDE);
+}
+
+// ── зеркальный ход ──
+function flipTilesH() {
+  const tiles = [];
+  eachTile(t => tiles.push(t));
+  const fresh = emptyCells();
+  for (const t of tiles) {
+    t.c = N - 1 - t.c;
+    place(t, false);
+    fresh[t.r][t.c] = t;
+  }
+  cells = fresh;
+}
+
+// ── новый кот ──
+function catSeen(v) {
+  if (SEEN_CATS.includes(v)) return;
+  SEEN_CATS.push(v);
+  try { localStorage.setItem('cats2048seen', JSON.stringify(SEEN_CATS)); } catch (e) {}
+  showCatCard(v);
+  unlock('cat' + v);
+}
+
+function showCatCard(v) {
+  if (!ccEl) return;
+  ccEl.querySelector('.cc-i').textContent = CATS[levelOf(v)] || '🐱';
+  ccEl.querySelector('b').textContent = (CAT_NAMES[v] || v) + ' · ' + v;
+  cls(ccEl, 'on', true);
+  clearTimeout(showCatCard._t);
+  showCatCard._t = setTimeout(() => cls(ccEl, 'on', false), 2600);
+  blip(10, true);
+}
+
+function showEventFx(r, c, ch) {
+  const [x, y] = xy(r, c);
+  const el = document.createElement('div');
+  el.className = 'evt';
+  el.textContent = ch;
+  el.style.left = (x + CELL / 2 - 13) + 'px';
+  el.style.top = (y + CELL / 2 - 13) + 'px';
+  popEl.appendChild(el);
+  setTimeout(() => el.remove(), 1200);
+}
+
+// ── взрыв ряда ──
+function explodeRow(r, c) {
+  let gained = 0;
+  for (let cc = 0; cc < N; cc++) {
+    const t = cells[r][cc];
+    if (!t || cc === c) continue;
+    gained += t.value;
+    t.el.remove();
+  }
+  const survivor = cells[r][c];
+  cells[r][c] = null;
+  if (survivor) cells[r][c] = survivor;
+  score += gained * 2;
+  if (score > best) best = score;
+  showGain(r, c, gained * 2 + 1024);
+  showEventFx(r, c, '💥');
+  buzz([20, 30, 40]);
+  updateHud();
+  const st = loadStats();
+  st.booms = (st.booms || 0) + 1;
+  saveStats(st);
+  if (freeCells().length) spawnRandom(true);
+  if (!canMove() && !zenMode) {
+    over = true;
+    msgEl.textContent = '💥 Взрыв очистил ряд, но ходов не осталось';
+    setTimeout(() => { if (over && !replay) showOver(); }, 500);
+  }
+}
+
+// ── события ──
+function scheduleEvents() {
+  if (!evMode || replay || over || dailyMode) return;
+  const now = moves;
+  if (now < 12) return;
+  if (!starNext && now - lastEvAt.star > 8 && rand() < 0.05) {
+    starNext = 1; lastEvAt.star = now;
+    cls(byId('evStar'), 'on', true);
+    clearTimeout(evTimers.star);
+    evTimers.star = setTimeout(() => {
+      cls(byId('evStar'), 'on', false);
+      if (starNext) { starNext = 0; scheduleEvents(); }
+    }, 18000);
+  }
+  if (!mirrorLeft && now - lastEvAt.mirror > 14 && rand() < 0.03) {
+    mirrorLeft = 3; lastEvAt.mirror = now;
+    const el = byId('evMirror');
+    cls(el, 'on', true);
+    clearTimeout(evTimers.mirror);
+    evTimers.mirror = setTimeout(() => { mirrorLeft = 0; cls(el, 'on', false); }, 18000);
+  }
+  if (!boomLeft && now - lastEvAt.boom > 14 && now % 9 === 0 && rand() < 0.09) {
+    boomLeft = 1; lastEvAt.boom = now;
+    cls(byId('evBoom'), 'on', true);
+    clearTimeout(evTimers.boom);
+    evTimers.boom = setTimeout(() => { cls(byId('evBoom'), 'on', false); boomLeft = 0; }, 18000);
+  }
+}
+
+function undo() {
+  if (replay || replayHold) return;
+  if (!undoState || animating) return;
+  undone = true;
+  undoAfterOver++;
+  closeOver();
+  const s = undoState;
+  undoState = null;
+  pendingDir = null;
+  rebuild(s);
+  msgEl.textContent = '';
+  saveState();
+}
+
+function doHint() {
+  if (over || animating || replay || replayHold) return;
+  const dir = bestMove();
+  if (!dir) return;
+  hintsUsed++;
+  hintDir = dir;
+  showHint(dir);
+}
+
+// ═══════ мосты: ручные слияния ═══════
+const BRIDGE_LIMIT = N <= 4 ? 12 : 16;
+
+function bridgeKey(r, c) { return r + ',' + c; }
+
+function drawBridges() {
+  if (!bridgeLayer) return;
+  bridgeLayer.innerHTML = '';
+  const pairs = [];
+  for (let r = 0; r < N; r++)
+    for (let c = 0; c < N - 1; c++) {
+      const t = cells[r][c];
+      if (!t) continue;
+      const t2 = cells[r][c + 1];
+      if (t2 && t.value === t2.value && t.value >= 4)
+        pairs.push([r, c, t.value]);
+    }
+  for (const [r, c, v] of pairs) {
+    const key = bridgeKey(r, c);
+    const [x1, y1] = xy(r, c);
+    const el = document.createElement('button');
+    el.className = 'bridge' + (bridgesUsed >= BRIDGE_LIMIT ? ' used' : (v >= 256 ? ' hot' : ''));
+    el.textContent = '⇄';
+    el.style.left = (x1 + CELL + 4) + 'px';
+    el.style.top = (y1 + CELL / 2 - 11) + 'px';
+    el.style.width = '22px';
+    el.style.height = '22px';
+    el.setAttribute('aria-label', 'Слить два кота по ' + v);
+    el.addEventListener('click', e => { e.stopPropagation(); doBridge(key); });
+    bridgeLayer.appendChild(el);
+  }
+  const st = loadStats();
+  st.bridges = Math.max(st.bridges || 0, bridgesUsed);
+  saveStats(st);
+}
+
+function doBridge(key) {
+  if (over || animating) return;
+  if (bridgesUsed >= BRIDGE_LIMIT) { toast('Мосты закончились'); return; }
+  const m = key.match(/^(\d+),(\d+)$/);
+  if (!m) return;
+  const r = +m[1], c = +m[2];
+  const A = cells[r][c], B = cells[r][c + 1];
+  if (!A || !B || A.value !== B.value) return;
+  A.value *= 2;
+  paint(A);
+  A.el.classList.add('appear');
+  setTimeout(() => A.el.classList.remove('appear'), 220);
+  B.el.remove();
+  cells[r][c + 1] = null;
+  score += A.value;
+  if (score > best) best = score;
+  showGain(r, c, A.value);
+  showEventFx(r, c, '🔗');
+  buzz(10);
+  blip(Math.log2(A.value), A.value >= 256);
+  catSeen(A.value);
+  if (A.value >= 256) bigMerges++;
+  bridgesUsed++;
+  if (!won && A.value >= TARGET) { won = true; msgEl.textContent = '👑 Цель взята! Можно играть дальше'; blip(14, true); }
+  updateHud();
+  scheduleEvents();
+  saveState();
+  drawBridges();
+}
+
+// ═══ zen ═══
+function toggleZen() {
+  zenMode = !zenMode;
+  zenCleanUsed = false;
+  zenExitUsed = false;
+  updateZenUI();
+  saveZenUI();
+  toast(zenMode ? '🧘 Рай включён: без проигрыша' : '🧘 Рай выключен');
+}
+function updateZenUI() {
+  const v = byId('zenVal'); if (v) v.textContent = zenMode ? 'вкл' : 'выкл';
+  cls(byId('ovZen'), 'on', zenMode);
+  cls(byId('zen'), 'on', zenMode);
+}
+function saveZenUI() {
+  try { localStorage.setItem('cats2048zen', zenMode ? '1' : '0'); } catch (e) {}
+}
+zenMode = localStorage.getItem('cats2048zen') === '1';
+updateZenUI();
+// синхронизировать подсветку обоих режимов-переключателей
+function syncToggleUI() {
+  cls(byId('zen'), 'on', zenMode);
+  cls(byId('events'), 'on', evMode);
+}
+
+// ── события поля как отдельный режим ──
+function toggleEvents() {
+  evMode = !evMode;
+  const v = byId('eventsVal'); if (v) v.textContent = evMode ? 'вкл' : 'выкл';
+  syncToggleUI();
+  try { localStorage.setItem('cats2048evts', evMode ? '1' : '0'); } catch (e) {}
+  if (evMode) { toast('✨ События поля включены: ⭐ звезда, ⇆ зеркало, 💥 взрыв'); scheduleEvents(); }
+  else {
+    ['star','mirror','boom'].forEach(k => { if (evTimers[k]) { clearTimeout(evTimers[k]); delete evTimers[k]; } });
+    toast('✨ События поля выключены');
+  }
+}
+evMode = localStorage.getItem('cats2048evts') === '1';
+{ const v = byId('eventsVal'); if (v) v.textContent = evMode ? 'вкл' : 'выкл'; }
+syncToggleUI();
+byId('events')?.addEventListener('click', () => { toggleEvents(); });
+byId('zenExit')?.addEventListener('click', () => {
+  if (!zenMode) { toggleZen(); return; }
+  if (zenExitUsed) { toast('Выход уже использован'); return; }
+  zenExitUsed = true;
+  over = true;
+  msgEl.textContent = '🧘 Вы вышли из рая. Партия окончена';
+  bumpStats('played');
+  if (won) bumpStats('wins');
+  pushHistory();
+  showOver();
+});
+byId('zenClean')?.addEventListener('click', () => {
+  if (!zenMode) return;
+  if (zenCleanUsed) { toast('Очистка уже использована'); return; }
+  zenCleanUsed = true;
+  eachTile(t => t.el.remove());
+  cells = emptyCells();
+  updateHud();
+  drawBridges();
+  toast('🧹 Поле очищено');
+});
+
+// ═══════════════ режим и звук ═══════════════
+function setMode(n, startFresh) {
+  stopReplay();
+  replayHold = false;
+  N = n;
+  TARGET = MODES[n].target;
+  setModeLabel(n);
+  best = +localStorage.getItem(bestKey()) || 0;
+  measure();
+  buildBackground();
+
+  if (startFresh) { newGame(); updateDailyBar(); return; }
+  loadCurrent();
+}
+
+// загрузить доску текущего режима (обычного или ежедневного)
+function loadCurrent() {
+  stopReplay();
+  replayHold = false;
+  measure();
+  buildBackground();
+  best = +localStorage.getItem(bestKey()) || 0;
+  const saved = loadState();
+  if (saved) {
+    rebuild(saved);
+    if (saved.over) msgEl.textContent = '😿 Партия закончена. Можно отменить ход';
+  } else {
+    newGame();
+  }
+  bestEl.textContent = best;
+  updateHud();
+  updateDailyBar();
+}
+
+function toggleMode() {
+  const next = N === 4 ? 5 : 4;
+  // не стираем партию другого режима: возвращаемся к ней, если она есть
+  setMode(next, false);
+}
+
+function toggleSound() {
+  muted = !muted;
+  updateSoundUI();
+  try { localStorage.setItem('cats2048muted', muted ? '1' : '0'); } catch (e) {}
+  if (!muted) { blip(6, false); buzz(6); }
+}
+
+// ═══════════════ ввод ═══════════════
+document.addEventListener('keydown', e => {
+  const map = {
+    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+    w: 'up', s: 'down', a: 'left', d: 'right',
+    W: 'up', S: 'down', A: 'left', D: 'right',
+    ц: 'up', ы: 'down', ф: 'left', в: 'right',
+    Ц: 'up', Ы: 'down', Ф: 'left', В: 'right'
+  };
+  if (map[e.key]) { e.preventDefault(); handle(map[e.key]); }
+  if (e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') { e.preventDefault(); undo(); }
+  if (e.key === 'h' || e.key === 'H') { e.preventDefault(); doHint(); }
+});
+
+let sx = 0, sy = 0;
+boardEl.addEventListener('touchstart', e => {
+  sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+}, { passive: true });
+boardEl.addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - sx;
+  const dy = e.changedTouches[0].clientY - sy;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  if (Math.abs(dx) > Math.abs(dy)) handle(dx > 0 ? 'right' : 'left');
+  else handle(dy > 0 ? 'down' : 'up');
+}, { passive: true });
+
+let mx = null, my = null;
+boardEl.addEventListener('mousedown', e => { mx = e.clientX; my = e.clientY; });
+boardEl.addEventListener('mouseup', e => {
+  if (mx === null) return;
+  const dx = e.clientX - mx, dy = e.clientY - my;
+  mx = null;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  if (Math.abs(dx) > Math.abs(dy)) handle(dx > 0 ? 'right' : 'left');
+  else handle(dy > 0 ? 'down' : 'up');
+});
+
+let resizeTimer = null;
+function relayout() {
+  measure();
+  buildBackground();
+  eachTile(t => { sizeTile(t.el); place(t, true); });
+}
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(relayout, 100);
+});
+window.addEventListener('orientationchange', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(relayout, 220);
+});
+
+// ═════════════ утилиты интерфейса ═════════════
+function byId(id) { return document.getElementById(id); }
+function setText(id, v) { const el = byId(id); if (el) el.textContent = v; }
+function cls(el, name, on) {
+  if (!el || !el.classList) return;
+  if (on) el.classList.add(name); else el.classList.remove(name);
+}
+
+function toast(text, ms) {
+  if (!toastEl) return;
+  toastEl.textContent = text;
+  cls(toastEl, 'on', true);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => cls(toastEl, 'on', false), ms || 2200);
+}
+
+// ═════════════ темы ═════════════
+function applyTheme(name, quiet) {
+  if (!THEMES[name]) name = 'classic';
+  THEME = name;
+  TILES = THEMES[name].tiles;
+  try { document.documentElement.setAttribute('data-theme', name); } catch (e) {}
+  try {
+    const meta = document.querySelector ? document.querySelector('meta[name="theme-color"]') : null;
+    if (meta && meta.setAttribute) meta.setAttribute('content', THEMES[name].bg);
+  } catch (e) {}
+  try { localStorage.setItem('cats2048theme', name); } catch (e) {}
+  if (cells.length === N) eachTile(t => paint(t));
+  const tv = byId('themeVal');
+  if (tv) tv.textContent = THEMES[name].name;
+  if (!quiet) toast('🎨 ' + THEMES[name].name, 1400);
+}
+
+function buildThemeChips() {
+  if (!themeList) return;
+  themeList.innerHTML = '';
+  Object.keys(THEMES).forEach(k => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (k === THEME ? ' on' : '');
+    b.textContent = THEMES[k].name;
+    b.style.background = 'linear-gradient(135deg,' + THEMES[k].tiles[1] + ',' +
+      THEMES[k].tiles[4] + ' 55%,' + THEMES[k].tiles[9] + ')';
+    b.addEventListener('click', () => { applyTheme(k); buildThemeChips(); });
+    themeList.appendChild(b);
+  });
+}
+
+// ═════════════ генератор ═════════════
+function seedFrom(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function rand() {
+  if (!seeded) return Math.random();
+  rngState = (rngState + 0x6D2B79F5) | 0;
+  let t = Math.imul(rngState ^ (rngState >>> 15), 1 | rngState);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+function dailyDate() {
+  const d = new Date();
+  const p = n => (n < 10 ? '0' + n : '' + n);
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
+// ═════════════ индикатор опасности ═════════════
+function maxCell(m) {
+  let v = 0, r = -1, c = -1;
+  for (let i = 0; i < m.length; i++)
+    for (let j = 0; j < m.length; j++)
+      if (m[i][j] > v) { v = m[i][j]; r = i; c = j; }
+  return { value: v, r: r, c: c };
+}
+
+function onCorner(p, n) {
+  return p.r >= 0 && p.c >= 0 &&
+    (p.r === 0 || p.r === n - 1) && (p.c === 0 || p.c === n - 1);
+}
+
+function dangerLevel() {
+  if (!cells.length || cells.length !== N) return 0;
+  let empt = 0;
+  for (let r = 0; r < N; r++)
+    for (let c = 0; c < N; c++) if (!cells[r][c]) empt++;
+  if (empt > 2) return 0;
+
+  const m = valuesMatrix();
+  const mx = maxCell(m);
+  if (!mx.value) return 0;
+
+  const corners = [m[0][0], m[0][N - 1], m[N - 1][0], m[N - 1][N - 1]];
+  if (onCorner(mx, N) || corners.some(v => v >= mx.value)) return 1;
+
+  for (const d of DIRS) {
+    const r2 = moveMatrix(m, d);
+    if (!r2.moved) continue;
+    const p = maxCell(r2.m);
+    if (onCorner(p, N)) return 1;
+  }
+  return 2;
+}
+
+function updateDanger() {
+  const lvl = (over || replay || replayHold) ? 0 : dangerLevel();
+  cls(boardEl, 'alert', lvl > 0);
+  cls(dangerEl, 'on', lvl > 0);
+  if (dangerEl && lvl > 0) dangerEl.textContent = lvl === 2 ? '‼️' : '⚠️';
+}
+
+// ═════════════ «поделиться» ═════════════
+function shareText() {
+  const rows = valuesMatrix()
+    .map(row => row.map(v => (v ? (CATS[levelOf(v)] || '🐱') : '⬜')).join(''))
+    .join('\n');
+  const head = '🐱 Котики ' + N + '×' + N + (dailyMode ? ' · 🗓 ' + dailyDate() : '');
+  const flags = (won ? ' · 👑' : '') + (over ? ' · партия окончена' : '');
+  return head + '\nСчёт ' + score + ' · ходов ' + moves + flags + '\n' + rows;
+}
+
+function fallbackCopy(text) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand && document.execCommand('copy');
+    document.body.removeChild(ta);
+    if (ok) toast('📤 Скопировано');
+    else { if (console) console.log(text); toast('Результат — в консоли'); }
+  } catch (e) {
+    if (console) console.log(text);
+    toast('Не удалось скопировать');
+  }
+}
+
+function copyText(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text)
+        .then(() => toast('📤 Скопировано'), () => fallbackCopy(text));
+      return;
+    }
+  } catch (e) {}
+  fallbackCopy(text);
+}
+
+function doShare() {
+  const text = shareText();
+  try {
+    if (navigator.share) {
+      navigator.share({ text: text }).catch(() => copyText(text));
+      return;
+    }
+  } catch (e) {}
+  copyText(text);
+}
+
+// ═════════════ ежедневный челлендж ═════════════
+function updateDailyBar() {
+  const dv = byId('dailyVal');
+  if (dv) dv.textContent = dailyMode ? 'вкл' : 'выкл';
+  if (!dailyBar) return;
+  if (dailyMode) {
+    const s = loadStats();
+    dailyBar.style.display = 'block';
+    dailyBar.textContent = '🗓 ' + dailyDate() + ' · серия ' + (s.dailyStreak || 0) +
+      (s.dailyStreak ? ' 🔥' : '');
+  } else {
+    dailyBar.style.display = 'none';
+    dailyBar.textContent = '';
+  }
+}
+
+function toggleDaily() {
+  if (animating) return;
+  dailyMode = !dailyMode;
+  try { localStorage.setItem('cats2048dailyon', dailyMode ? '1' : '0'); } catch (e) {}
+  loadCurrent();
+  msgEl.textContent = dailyMode ? '🗓 У всех одна и та же доска' : '';
+  toast(dailyMode ? '🗓 Ежедневный челлендж' : 'Обычная игра', 2000);
+}
+
+function pruneDaily() {
+  try {
+    const today = dailyDate();
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+    keys.forEach(k => {
+      if (k && k.indexOf('cats2048daily_') === 0 && k.indexOf(today) < 0) {
+        localStorage.removeItem(k);
+      }
+    });
+  } catch (e) {}
+}
+
+function dailyTop() {
+  try { return JSON.parse(localStorage.getItem('cats2048top_' + dailyDate()) || '[]'); } catch (e) { return []; }
+}
+function recordDailyScore(sc) {
+  if (!dailyMode) return;
+  const key = 'cats2048top_' + dailyDate();
+  const list = dailyTop();
+  list.push({ s: sc, t: Date.now() });
+  list.sort((a, b) => b.s - a.s);
+  try { localStorage.setItem(key, JSON.stringify(list.slice(0, 5))); } catch (e) {}
+}
+
+function bumpDailyStreak() {
+  const s = loadStats();
+  const today = dailyDate();
+  if (s.dailyDone === today) return;
+  const y = new Date(Date.now() - 86400000);
+  const p = n => (n < 10 ? '0' + n : '' + n);
+  const yest = y.getFullYear() + '-' + p(y.getMonth() + 1) + '-' + p(y.getDate());
+  s.dailyStreak = (s.dailyLast === yest) ? (s.dailyStreak || 0) + 1 : 1;
+  s.dailyLast = today;
+  s.dailyDone = today;
+  saveStats(s);
+  updateDailyBar();
+  toast('🔥 Серия: ' + s.dailyStreak, 1800);
+  if (s.dailyStreak === 3) { unlock('streak3'); applyTheme('dusk', true); }
+  if (s.dailyStreak === 7) { unlock('streak7'); applyTheme('berry', true); }
+}
+
+// ═════════════ достижения ═════════════
+const ACH = [
+  { id: 'cat8',    icon: '🐱', name: 'Плюш',      desc: 'Собрать 8' },
+  { id: 'cat64',   icon: '🐱', name: 'Клёпа',     desc: 'Собрать 64' },
+  { id: 'cat512',  icon: '🐱', name: 'Барон',     desc: 'Собрать 512' },
+  { id: 'cat1024', icon: '👑', name: 'Король Кот', desc: 'Собрать 1024' },
+  { id: 'cat4096', icon: '🦆', name: 'Сфинкс',     desc: 'Собрать 4096' },
+  { id: 'bridge10',icon: '🔗', name: 'Мосты',      desc: 'Использовать 10 мостов' },
+  { id: 'boom1',   icon: '💥', name: 'Контроль',   desc: 'Взрыв 1024' },
+  { id: 'zen1',    icon: '🧘', name: 'Нирвана',    desc: 'Завершить партию в раю' },
+  { id: 'crown',   icon: '👑', name: 'Корона',        desc: 'Собрать 2048 в 4×4' },
+  { id: 'lion',    icon: '🦁', name: 'Лев',           desc: 'Собрать 4096 в 5×5' },
+  { id: 'clean',   icon: '🧼', name: 'Без страховки', desc: 'Победить, ни разу не отменив ход' },
+  { id: 'nohint',  icon: '🧠', name: 'Своим умом',    desc: 'Победить без подсказок' },
+  { id: 'sprint',  icon: '⚡', name: 'Спринтер',      desc: 'Победа быстрее 300 ходов' },
+  { id: 'combo3',  icon: '💥', name: 'Тройной удар',  desc: 'Три слияния за один ход' },
+  { id: 'g10',     icon: '🎮', name: 'Разминка',      desc: '10 завершённых партий' },
+  { id: 'g50',     icon: '🏅', name: 'Марафонец',     desc: '50 завершённых партий' },
+  { id: 's10k',    icon: '💰', name: '10 000',        desc: 'Набрать 10 000 очков' },
+  { id: 's30k',    icon: '💎', name: '30 000',        desc: 'Набрать 30 000 очков' },
+  { id: 'streak3', icon: '🔥', name: 'Три дня',       desc: 'Серия 3 дня в челлендже' },
+  { id: 'streak7', icon: '🌟', name: 'Неделя',        desc: 'Серия 7 дней в челлендже' }
+];
+
+function achState() {
+  try {
+    const a = JSON.parse(localStorage.getItem('cats2048ach') || '{}');
+    return (a && typeof a === 'object') ? a : {};
+  } catch (e) { return {}; }
+}
+
+function unlock(id) {
+  const s = achState();
+  if (s[id]) return false;
+  s[id] = Date.now();
+  try { localStorage.setItem('cats2048ach', JSON.stringify(s)); } catch (e) {}
+  const a = ACH.filter(x => x.id === id)[0];
+  if (a) {
+    toast(a.icon + ' ' + a.name, 2600);
+    blip(13, true);
+    buzz([12, 50, 12]);
+  }
+  return true;
+}
+
+function checkAch() {
+  const mx = maxCell(valuesMatrix()).value;
+  if (mx >= 8) unlock('cat8');
+  if (mx >= 64) unlock('cat64');
+  if (mx >= 512) unlock('cat512');
+  if (mx >= 1024) unlock('cat1024');
+  if (mx >= 4096) unlock('cat4096');
+  const st0 = loadStats();
+  if ((st0.bridges || 0) >= 10) unlock('bridge10');
+  if ((st0.booms || 0) >= 1) unlock('boom1');
+  if (zenExitUsed && over && won) unlock('zen1');
+  _origCheckAch();
+}
+function _origCheckAch() {
+  const st = loadStats();
+  const mx = maxCell(valuesMatrix());
+  if (N === 4 && mx.value >= 2048) unlock('crown');
+  if (N === 5 && mx.value >= 4096) unlock('lion');
+  if (score >= 10000) unlock('s10k');
+  if (score >= 30000) unlock('s30k');
+  if (won) {
+    if (!undone) unlock('clean');
+    if (!hintsUsed) unlock('nohint');
+    if (moves > 0 && moves <= 300) unlock('sprint');
+  }
+  if (st.played >= 10) unlock('g10');
+  if (st.played >= 50) unlock('g50');
+  if ((st.dailyStreak || 0) >= 3) unlock('streak3');
+  if ((st.dailyStreak || 0) >= 7) unlock('streak7');
+}
+
+function loadHistory() {
+  try {
+    const raw = localStorage.getItem('cats2048hist');
+    const h = raw ? JSON.parse(raw) : null;
+    return Array.isArray(h) ? h : [];
+  } catch (e) { return []; }
+}
+
+function pushHistory() {
+  try {
+    if (lastSeries.length > 1) {
+      const list = loadHistory();
+      list.unshift({
+        t: Date.now(), n: N, d: dailyMode ? 1 : 0,
+        s: score, w: won ? 1 : 0, st: startV, mv: mvStr, sp: spStr,
+        m: maxCell(valuesMatrix()).value
+      });
+      localStorage.setItem('cats2048hist', JSON.stringify(list.slice(0, 10)));
+    }
+  } catch (e) {}
+  lastSeries = series.slice(-400);
+}
+
+function fmtDate(ts) {
+  try {
+    return new Date(ts).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+  } catch (e) { return '—'; }
+}
+
+function renderHistory() {
+  const box = byId('histList');
+  if (!box) return;
+  box.innerHTML = '';
+  const h = loadHistory();
+  if (!h.length) {
+    const d = document.createElement('div');
+    d.className = 'empty';
+    d.textContent = 'Пока пусто — доиграйте партию до конца.';
+    box.appendChild(d);
+    return;
+  }
+  h.slice(0, 10).forEach((g, i) => {
+    const row = document.createElement('div');
+    row.className = 'histrow';
+    const left = document.createElement('span');
+    left.textContent = (i + 1) + '. ' + fmtDate(g.t) + ' · ' + g.n + '×' + g.n + (g.d ? ' 🗓' : '');
+    const right = document.createElement('b');
+    right.textContent = g.s + (g.w ? ' 👑' : '');
+    row.appendChild(left);
+    row.appendChild(right);
+    box.appendChild(row);
+  });
+}
+
+// ═════════════ повтор партии ═════════════
+function stopReplay() {
+  if (replayTimer) { clearTimeout(replayTimer); replayTimer = 0; }
+  replay = null;
+  replayHold = false;
+  const b = byId('replayBtn');
+  if (b) b.textContent = '▶ Повторить партию';
+}
+
+function startReplay() {
+  let rec = null;
+  try { rec = JSON.parse(localStorage.getItem('cats2048replay') || 'null'); } catch (e) { rec = null; }
+  if (!rec || !Array.isArray(rec.st) || typeof rec.mv !== 'string' || !rec.mv.length) {
+    toast('Нет сохранённой партии', 1800);
+    return;
+  }
+  const mode = (rec.n === 5) ? 5 : 4;
+  if (mode !== N) { N = mode; TARGET = MODES[mode].target; setModeLabel(mode); }
+  closeSheets();
+  msgEl.textContent = '▶ Повтор партии';
+  replay = {
+    mat: rec.st.map(r => r.slice()),
+    i: 0, score: 0, mv: rec.mv, sp: rec.sp || ''
+  };
+  const b = byId('replayBtn');
+  if (b) b.textContent = '⏹ Остановить';
+  renderReplayFrame();
+  blip(8, false);
+  replayTimer = setTimeout(replayStep, 400);
+}
+
+function renderReplayFrame() {
+  if (!replay) return;
+  rebuild({ v: replay.mat, score: replay.score, won: false, over: false });
+  updateDanger();
+}
+
+function replayStep() {
+  replayTimer = 0;
+  if (!replay) return;
+  if (replay.i >= replay.mv.length) {
+    const total = replay.score;
+    replay = null;
+    replayHold = true;
+    msgEl.textContent = '▶ Конец записи · ' + total;
+    const b = byId('replayBtn');
+    if (b) b.textContent = '▶ Повторить партию';
+    return;
+  }
+  const ch = replay.mv.charAt(replay.i);
+  const dir = ch === 'U' ? 'up' : ch === 'D' ? 'down' : ch === 'L' ? 'left' : 'right';
+  const r = moveMatrix(replay.mat, dir);
+  if (r.moved) {
+    replay.mat = r.m;
+    replay.score += r.gain;
+    const base = replay.i * 2;
+    if (replay.sp && replay.sp.length >= base + 2) {
+      const idx = parseInt(replay.sp.charAt(base), 36);
+      const val = replay.sp.charAt(base + 1) === '4' ? 4 : 2;
+      const rr = Math.floor(idx / N), cc = idx % N;
+      if (idx >= 0 && rr < N && cc < N && !replay.mat[rr][cc]) replay.mat[rr][cc] = val;
+    }
+  }
+  replay.i++;
+  renderReplayFrame();
+  replayTimer = setTimeout(replayStep, 220);
+}
+
+// ═════════════ график ═════════════
+function drawSpark() {
+  const cv = byId('spark');
+  if (!cv || typeof cv.getContext !== 'function') return;
+  const g = cv.getContext('2d');
+  if (!g) return;
+  const w = cv.width || 620, h = cv.height || 120;
+  g.clearRect(0, 0, w, h);
+
+  const data = (series && series.length > 1) ? series : lastSeries;
+  if (!data || data.length < 2) {
+    g.fillStyle = 'rgba(140,110,80,.6)';
+    g.font = '18px system-ui, sans-serif';
+    g.fillText('пока нет ходов', 14, h / 2 + 6);
+    return;
+  }
+
+  const max = Math.max.apply(null, data);
+  const min = Math.min.apply(null, data);
+  const span = Math.max(1, max - min);
+  const X = i => 6 + (w - 12) * (i / (data.length - 1));
+  const Y = v => h - 12 - (h - 24) * ((v - min) / span);
+
+  g.beginPath();
+  g.moveTo(X(0), Y(data[0]));
+  for (let i = 1; i < data.length; i++) g.lineTo(X(i), Y(data[i]));
+  g.lineTo(X(data.length - 1), h - 2);
+  g.lineTo(X(0), h - 2);
+  g.closePath();
+  g.globalAlpha = 0.22;
+  g.fillStyle = TILES[3];
+  g.fill();
+  g.globalAlpha = 1;
+
+  g.beginPath();
+  g.moveTo(X(0), Y(data[0]));
+  for (let i = 1; i < data.length; i++) g.lineTo(X(i), Y(data[i]));
+  g.strokeStyle = TILES[3];
+  g.lineWidth = 3;
+  g.lineJoin = 'round';
+  g.stroke();
+}
+
+// ═════════════ панели ═════════════
+function renderAchievements() {
+  const box = byId('achList');
+  if (!box) return;
+  const got = achState();
+  box.innerHTML = '';
+  ACH.forEach(a => {
+    const row = document.createElement('div');
+    row.className = 'ach' + (got[a.id] ? ' on' : '');
+    const ic = document.createElement('span');
+    ic.className = 'achi';
+    ic.textContent = a.icon;
+    const tx = document.createElement('div');
+    tx.className = 'achtx';
+    const nm = document.createElement('b');
+    nm.textContent = a.name;
+    const ds = document.createElement('small');
+    ds.textContent = a.desc;
+    tx.appendChild(nm);
+    tx.appendChild(ds);
+    const st = document.createElement('span');
+    st.className = 'achst';
+    st.textContent = got[a.id] ? '✓' : '·';
+    row.appendChild(ic);
+    row.appendChild(tx);
+    row.appendChild(st);
+    box.appendChild(row);
+  });
+}
+
+function showTab(name) {
+  ['stats', 'hist', 'ach'].forEach(k => {
+    cls(byId('pane-' + k), 'on', k === name);
+    cls(byId('tab-' + k), 'on', k === name);
+  });
+  if (name === 'stats') renderStats();
+  if (name === 'hist') renderHistory();
+  if (name === 'ach') renderAchievements();
+}
+
+function closeSheets() {
+  cls(byId('statsPanel'), 'on', false);
+  cls(byId('themeSheet'), 'on', false);
+  closeMenu();
+  closeOver();
+}
+
+document.getElementById('zen')?.addEventListener('click', () => { toggleZen(); });
+function openMenu() {
+  if (!menuSheet) return;
+  cls(menuSheet, 'on', true);
+  homeBtn.setAttribute('aria-expanded', 'true');
+}
+
+function closeMenu() {
+  if (!menuSheet) return;
+  cls(menuSheet, 'on', false);
+  if (homeBtn) homeBtn.setAttribute('aria-expanded', 'false');
+}
+
+function showOver() {
+  if (!overSheet) return;
+  const mx = maxCell(valuesMatrix()).value;
+  setText('ovEmo', won ? '😺' : '😿');
+  setText('ovTitle', won ? 'Цель взята, но ходов нет' : 'Ходов больше нет');
+  setText('ovScore', score);
+  setText('ovCat', mx ? (CATS[levelOf(mx)] || '🐱') : '—');
+  setText('ovMoves', moves);
+  const u = byId('ovUndo');
+  if (u) u.disabled = !undoState;
+  let style, ico;
+  if (bigMerges >= 4) { style = 'тактик'; ico = '🧠'; }
+  else if (bestCombo >= 4) { style = 'комбо'; ico = '💥'; }
+  else if (moves < 40 && won) { style = 'спринтер'; ico = '⚡'; }
+  else if (bigMerges >= 2) { style = 'медитатор'; ico = '🧘'; }
+  else { style = 'инстинкт'; ico = '🐾'; }
+  setText('ovStyleIco', ico);
+  setText('ovStyle', style);
+  cls(overSheet, 'on', true);
+}
+
+function closeOver() {
+  if (overSheet) cls(overSheet, 'on', false);
+}
+
+function setModeLabel(n) {
+  const mv = byId('modeVal');
+  if (mv) mv.textContent = n + '×' + n;
+}
+
+function updateSoundUI() {
+  const ic = byId('soundIcon'), v = byId('soundVal');
+  if (ic) ic.textContent = muted ? '🔇' : '🔊';
+  if (v) v.textContent = muted ? 'выкл' : 'вкл';
+}
+
+function openStats() {
+  showTab('stats');
+  cls(byId('statsPanel'), 'on', true);
+}
+
+function openAchievements() {
+  showTab('ach');
+  cls(byId('statsPanel'), 'on', true);
+}
+
+undoBtn.addEventListener('click', undo);
+hintBtn.addEventListener('click', doHint);
+soundBtn.addEventListener('click', toggleSound);
+modeBtn.addEventListener('click', toggleMode);
+document.getElementById('restart').addEventListener('click', newGame);
+document.getElementById('resume').addEventListener('click', function() {
+  closeMenu();
+});
+document.getElementById('exitApp').addEventListener('click', function() {
+  closeMenu();
+  if (window.close) window.close();
+});
+statsBtn.addEventListener('click', openStats);
+document.getElementById('statsClose').addEventListener('click', () => cls(statsPanel, 'on', false));
+statsPanel.addEventListener('click', e => { if (e.target === statsPanel) cls(statsPanel, 'on', false); });
+
+shareBtn.addEventListener('click', doShare);
+dailyBtn.addEventListener('click', toggleDaily);
+themeBtn.addEventListener('click', () => { buildThemeChips(); cls(themeSheet, 'on', true); });
+document.getElementById('themeClose').addEventListener('click', () => cls(themeSheet, 'on', false));
+themeSheet.addEventListener('click', e => { if (e.target === themeSheet) cls(themeSheet, 'on', false); });
+if (homeBtn) homeBtn.addEventListener('click', () => {
+  if (menuSheet && menuSheet.classList.contains('on')) closeMenu(); else openMenu();
+});
+if (achBtnEl) achBtnEl.addEventListener('click', () => { openAchievements(); });
+document.getElementById('menuClose').addEventListener('click', closeMenu);
+document.getElementById('ovUndo').addEventListener('click', () => { closeOver(); undo(); });
+document.getElementById('ovRestart').addEventListener('click', () => { closeOver(); newGame(); });
+document.getElementById('ovReplay').addEventListener('click', () => { closeOver(); startReplay(); });
+byId('ovZen')?.addEventListener('click', () => { closeOver(); toggleZen(); newGame(); });
+document.getElementById('ovClose').addEventListener('click', closeOver);
+if (overSheet) overSheet.addEventListener('click', e => { if (e.target === overSheet) closeOver(); });
+menuSheet.addEventListener('click', e => {
+  // Если открыт stats/theme — клик по backdrop закрывает их, меню остаётся
+  if (e.target === menuSheet) {
+    if (statsPanel && statsPanel.classList.contains('on')) {
+      cls(statsPanel, 'on', false);
+    } else if (themeSheet && themeSheet.classList.contains('on')) {
+      cls(themeSheet, 'on', false);
+    } else {
+      closeMenu();
+    }
+  }
+});
+// любое действие в меню закрывает его (тема и статистика откроют свой экран поверх)
+menuList.addEventListener('click', e => {
+  const b = e.target.closest ? e.target.closest('button') : null;
+  if (!b) return;
+  // Кнопки настройки и данные не закрывают меню — только «Продолжить» и «Выход»
+  const keepOpen = new Set(['mode','daily','zen','events','theme','sound','stats','share']);
+  if (keepOpen.has(b.id)) return;
+  closeMenu();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeSheets();
+});
+
+document.getElementById('tab-stats').addEventListener('click', () => showTab('stats'));
+document.getElementById('tab-hist').addEventListener('click', () => showTab('hist'));
+document.getElementById('tab-ach').addEventListener('click', () => showTab('ach'));
+document.getElementById('replayBtn').addEventListener('click', () => {
+  if (replay) { stopReplay(); loadCurrent(); } else startReplay();
+});
+
+// ═══════════════ старт ═══════════════
+muted = localStorage.getItem('cats2048muted') === '1';
+updateSoundUI();
+
+try {
+  const th = localStorage.getItem('cats2048theme');
+  if (th && THEMES[th]) THEME = th;
+} catch (e) {}
+applyTheme(THEME, true);
+buildThemeChips();
+
+dailyMode = localStorage.getItem('cats2048dailyon') === '1';
+pruneDaily();
+
+const savedMode = +(localStorage.getItem('cats2048mode') || 4);
+setMode(MODES[savedMode] ? savedMode : 4, false);
+
+// intro animation
+if (document.getElementById('intro')) {
+  const intro = document.getElementById('intro');
+  setTimeout(() => {
+    cls(intro, 'gone', true);
+    setTimeout(() => intro.remove(), 600);
+  }, 1400);
+}
+updateDailyBar();
+
+// офлайн-режим: работает только при запуске с http(s), не с file://
+let swReg = null;
+let updating = false;
+
+function showUpdate() {
+  if (!updBar || updating) return;
+  cls(updBar, 'on', true);
+}
+
+function applyUpdate() {
+  updating = true;
+  cls(updBar, 'on', false);
+  try {
+    const w = swReg && (swReg.waiting || swReg.active);
+    if (w && w.postMessage) w.postMessage({ type: 'SKIP_WAITING' });
+  } catch (e) {}
+  setTimeout(() => { try { location.reload(); } catch (e) {} }, 500);
+}
+
+const updBtn = document.getElementById('updBtn');
+if (updBtn) updBtn.addEventListener('click', applyUpdate);
+
+try {
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator &&
+      typeof location !== 'undefined' && location.protocol.indexOf('http') === 0) {
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      swReg = reg;
+      const offer = w => { if (w && navigator.serviceWorker.controller) showUpdate(); };
+      if (reg.waiting) offer(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        if (!w) return;
+        w.addEventListener('statechange', () => { if (w.state === 'installed') offer(w); });
+      });
+      setTimeout(() => { try { reg.update(); } catch (e) {} }, 6000);
+    }).catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (updating) { try { location.reload(); } catch (e) {} }
+    });
+  }
+} catch (e) {}
+</script>
+</body>
+</html>
