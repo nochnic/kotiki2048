@@ -3,9 +3,9 @@
    Локальный файл (file://) service worker не регистрирует — это нормально.
    Новая версия ЖДЁТ активации и просит страницу показать «Есть обновление». */
 
-const CACHE = 'cats2048-v6';
+const CACHE = 'kotiki2048-v1';
 const ASSETS = [
-  'cats2048.html',
+  'index.html',
   'manifest.webmanifest',
   'icon-192.png',
   'icon-512.png'
@@ -53,7 +53,7 @@ self.addEventListener('fetch', e => {
           }
           return res;
         })
-        .catch(() => caches.match('cats2048.html'));
+        .catch(() => caches.match('index.html'));
     })
   );
 });
