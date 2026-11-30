@@ -3,12 +3,14 @@
    Локальный файл (file://) service worker не регистрирует — это нормально.
    Новая версия ЖДЁТ активации и просит страницу показать «Есть обновление». */
 
-const CACHE = 'kotiki2048-v1';
+const CACHE = 'kotiki2048-v2';
 const ASSETS = [
+  './',
   'index.html',
   'manifest.webmanifest',
   'icon-192.png',
-  'icon-512.png'
+  'icon-512.png',
+  'icon-512-maskable.png'
 ];
 
 self.addEventListener('install', e => {
@@ -34,6 +36,23 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+
+  // навигация: сначала сеть, при отсутствии — кэш
+  if (e.request.mode === 'navigate') {
+    e.respondWith(
+      fetch(e.request)
+        .then(res => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then(c => c.put('index.html', copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match('index.html').then(hit => hit || caches.match('./')))
+    );
+    return;
+  }
+
   e.respondWith(
     caches.match(e.request).then(hit => {
       if (hit) {
@@ -53,7 +72,7 @@ self.addEventListener('fetch', e => {
           }
           return res;
         })
-        .catch(() => caches.match('index.html'));
+        .catch(() => undefined);
     })
   );
 });
