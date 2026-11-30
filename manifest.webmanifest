@@ -2,7 +2,7 @@
   "name": "Котики 2048",
   "short_name": "Котики",
   "description": "2048 с котиками: свайпайте, сливайте, собирайте корону",
-  "start_url": "cats2048.html",
+  "start_url": "index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
