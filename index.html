@@ -296,11 +296,12 @@
   }
   .card .row b { color: var(--cardtx); }
 
-  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .card .tab {
-    flex: 1; width: auto; margin: 0; background: transparent; color: var(--cardtx);
-    border: 1px solid var(--line); box-shadow: none; padding: 7px 4px; font-size: 13px;
-    border-radius: 9px; opacity: .8;
+    flex: 1 1 calc(50% - 3px); min-width: 0; width: auto; margin: 0;
+    background: transparent; color: var(--cardtx);
+    border: 1px solid var(--line); box-shadow: none; padding: 8px 4px; font-size: 13px;
+    border-radius: 9px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .card .tab:active { transform: none; box-shadow: none; }
   .card .tab.on { background: var(--btn); color: #fff; border-color: transparent; box-shadow: 0 2px 0 var(--btnsh); opacity: 1; }
@@ -319,6 +320,33 @@
   .ach .achst { margin-left: auto; color: var(--btn); font-weight: 800; flex: 0 0 auto; }
   .histrow { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
   .empty { padding: 14px 0; font-size: 14px; opacity: .7; }
+
+  /* ── рейтинг игроков ── */
+  .lbtop { display: flex; gap: 6px; margin-bottom: 8px; }
+  .card .lbseg {
+    flex: 1; width: auto; margin: 0; padding: 6px 4px; font-size: 13px;
+    background: transparent; color: var(--cardtx); border: 1px solid var(--line);
+    box-shadow: none; border-radius: 9px; opacity: .8;
+  }
+  .card .lbseg.on { background: var(--btn); color: #fff; border-color: transparent; opacity: 1; box-shadow: 0 2px 0 var(--btnsh); }
+  .card .lbseg:active { transform: none; box-shadow: none; }
+  .lbrow { display: flex; align-items: center; gap: 8px; padding: 7px 6px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .lbrow.me { background: rgba(240,158,58,.18); border-radius: 9px; }
+  .lbrow .lbr { flex: 0 0 30px; width: 30px; text-align: right; font-weight: 800; opacity: .65; font-size: 13px; }
+  .lbrow.top1 .lbr, .lbrow.top2 .lbr, .lbrow.top3 .lbr { opacity: 1; font-size: 15px; }
+  .lbrow .lbn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .lbrow .lbc { flex: 0 0 auto; font-size: 12px; opacity: .6; }
+  .lbrow .lbs { flex: 0 0 auto; font-weight: 800; }
+  .lbme { display: none; margin-top: 10px; padding: 10px 12px; border-radius: 11px;
+          background: rgba(240,158,58,.16); font-size: 14px; font-weight: 700; }
+  .lbme.on { display: block; }
+  .nameinput {
+    width: 100%; box-sizing: border-box; padding: 12px 14px; margin: 4px 0 10px;
+    font-size: 16px; font-family: inherit; color: var(--cardtx);
+    background: transparent; border: 1px solid var(--line); border-radius: 12px;
+  }
+  .nameinput:focus { outline: none; border-color: var(--btn); }
+  .namehint { margin: 0 0 8px; font-size: 13px; line-height: 1.35; opacity: .7; }
 
   .sparkwrap { margin-top: 12px; }
   .sparkcap { font-size: 12px; opacity: .7; margin-bottom: 4px; }
@@ -454,7 +482,7 @@
     <div id="evStar" class="evpill">⭐ Звезда</div>
     <div id="evMirror" class="evpill">⇆ Зеркало</div>
     <div id="evBoom" class="evpill">💥 Взрыв ряда</div>
-    <div id="zenEl" class="zenov">Поле заполнено. Рай не даёт уйти</div>
+    <div id="zenEl" class="zenov">🍃 Ходов нет — рай отпустил котика</div>
     <div id="catCard" class="cc"><span class="cc-i">🐱</span><div><small>Новый обитатель</small><b></b></div></div>
   </div>
 
@@ -476,6 +504,7 @@
       <button class="tab on" id="tab-stats">Статистика</button>
       <button class="tab" id="tab-hist">История</button>
       <button class="tab" id="tab-ach">Награды</button>
+      <button class="tab" id="tab-lb">Рейтинг</button>
     </div>
     <div class="tabpane on" id="pane-stats">
       <div class="row"><span>Партий завершено</span><b id="stPlayed">0</b></div>
@@ -499,6 +528,16 @@
     <div class="tabpane" id="pane-ach">
       <div id="achList" class="achlist"></div>
     </div>
+    <div class="tabpane" id="pane-lb">
+      <div class="lbtop">
+        <button class="lbseg on" data-m="4">4×4</button>
+        <button class="lbseg" data-m="5">5×5</button>
+      </div>
+      <div class="sparkcap">Обычная игра без рая и событий. У каждого игрока — лучший результат.</div>
+      <div id="lbList" class="lblist"></div>
+      <div id="lbMe" class="lbme"></div>
+      <button id="lbRefresh">Обновить</button>
+    </div>
     <button id="statsClose">Закрыть</button>
   </div>
 </div>
@@ -519,6 +558,7 @@
       <button id="restart" class="primary"><span class="mi">↻</span><span class="mt">Новая игра</span><span class="mgo">→</span></button>
       <button id="resume" class="resume"><span class="mi">▶</span><span class="mt">Продолжить</span><span class="mgo">→</span></button>
       <div class="mgroup">Настройки</div>
+      <button id="nameBtn"><span class="mi">🐾</span><span class="mt">Имя игрока</span><b id="nameVal" class="mv">Котик</b></button>
       <button id="mode"><span class="mi">🔀</span><span class="mt">Поле</span><b id="modeVal" class="mv">4×4</b></button>
       <button id="daily"><span class="mi">🗓</span><span class="mt">Челлендж</span><b id="dailyVal" class="mv">выкл</b></button>
       <button id="zen" class="on-off"><span class="mi">🧘</span><span class="mt">Рай без проигрыша</span><b id="zenVal" class="mv">выкл</b></button>
@@ -526,11 +566,23 @@
       <button id="theme"><span class="mi">🎨</span><span class="mt">Тема</span><b id="themeVal" class="mv">classic</b></button>
       <button id="sound"><span class="mi" id="soundIcon">🔊</span><span class="mt">Звук</span><b id="soundVal" class="mv">вкл</b></button>
       <div class="mgroup">Данные</div>
+      <button id="lb"><span class="mi">🏆</span><span class="mt">Рейтинг игроков</span></button>
       <button id="stats"><span class="mi">📊</span><span class="mt">Статистика</span></button>
       <button id="share"><span class="mi">📤</span><span class="mt">Поделиться</span></button>
       <button id="exitApp" class="exit-btn"><span class="mi">⏻</span><span class="mt">Выход</span></button>
     </div>
     <button id="menuClose">Закрыть</button>
+  </div>
+</div>
+
+<div id="nameSheet" class="sheet">
+  <div class="card">
+    <h2>🐾 Ваше имя</h2>
+    <p class="namehint">Под этим именем вас увидят в общем рейтинге. Почту и другие данные указывать не нужно.</p>
+    <input id="nameInput" class="nameinput" type="text" maxlength="16" placeholder="Котик"
+           autocomplete="off" autocapitalize="words" enterkeyhint="done">
+    <button id="nameSave">Сохранить</button>
+    <button id="nameClose">Закрыть</button>
   </div>
 </div>
 
@@ -1101,14 +1153,16 @@ function updateAchBadge() {
 
 // ═══════════════ статистика ═══════════════
 function loadStats() {
+  const def = {
+    played: 0, wins: 0, bestTile: 0, dailyStreak: 0, dailyLast: '', dailyDone: '',
+    booms: 0, zenRelaxed: 0
+  };
   try {
-    const s = JSON.parse(localStorage.getItem('cats2048stats') || '{}');
-    return {
-      played: s.played || 0, wins: s.wins || 0, bestTile: s.bestTile || 0,
-      dailyStreak: s.dailyStreak || 0, dailyLast: s.dailyLast || '', dailyDone: s.dailyDone || ''
-    };
+    const raw = JSON.parse(localStorage.getItem('cats2048stats') || '{}') || {};
+    // сохраняем ВСЕ поля, иначе saveStats(loadStats()) стирал счётчики взрывов и т.п.
+    return Object.assign(def, raw);
   } catch (e) {
-    return { played: 0, wins: 0, bestTile: 0, dailyStreak: 0, dailyLast: '', dailyDone: '' };
+    return def;
   }
 }
 
@@ -1132,17 +1186,16 @@ function renderStats() {
   setText('stBest', best);
   setText('stStreak', s.dailyStreak ? s.dailyStreak + ' дн.' : '—');
   setText('stAch', Object.keys(achState()).length + ' / ' + ACH.length);
-  setText('stBridges', bridgesUsed);
+  setText('stBridges', bridgesUsed || 0);
+  setText('stBooms', s.booms || 0);
   const tl = byId('dailyTop');
   if (tl) {
     tl.innerHTML = '';
     const rows = dailyTop();
     if (!rows.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'Пока нет результатов'; tl.appendChild(li); }
-    rows.forEach(r => { const li = document.createElement('li'); li.textContent = r.s; tl.appendChild(li); });
+    rows.forEach(r => { const li = document.createElement('li'); li.textContent = String(r.s); tl.appendChild(li); });
   }
-  setText('stBridges', st.bridges || 0);
-  setText('stBooms', st.booms || 0);
-  drawSpark();
+  try { drawSpark(); } catch (e) {}
 }
 
 // ═══════════════ сохранение ═══════════════
@@ -1261,6 +1314,8 @@ function handle(dir) {
   const plan = computeMove(dir);
   if (!plan.moved) {
     eachTile(t => { t.merged = false; });
+    // в раю поле могло заклинить полностью — отпускаем котика и пробуем снова
+    if (zenMode && !canMove()) zenRelax();
     return;
   }
 
@@ -1299,7 +1354,7 @@ function handle(dir) {
       else buzz(8);
     }
 
-    const spawned = zenMode ? null : spawnRandom(true);
+    const spawned = spawnRandom(true);   // плитки появляются и в раю — иначе цель недостижима
     moves++;
     if (mirrorLeft > 0 && plan.moved) {
       mirrorLeft--;
@@ -1325,6 +1380,7 @@ function handle(dir) {
       blip(14, true);
       buzz([10, 60, 10]);
       if (dailyMode) bumpDailyStreak();
+      try { lbSubmit(); } catch (e) {}
     }
     if (!canMove() && !zenMode) {
       over = true;
@@ -1332,6 +1388,7 @@ function handle(dir) {
       bumpStats('played');
       if (won) bumpStats('wins');
       pushHistory();
+      try { lbSubmit(); } catch (e) {}
     }
 
     animating = false;
@@ -1341,9 +1398,8 @@ function handle(dir) {
 
     if (over) { recordDailyScore(score); setTimeout(() => { if (over && !replay) showOver(); }, REDUCE ? 0 : 320); }
 
-    if (zenMode && !spawned && freeCells().length === 0) {
-      cls(zenEl, 'on', true);
-      setTimeout(() => cls(zenEl, 'on', false), 4200);
+    if (zenMode && !canMove()) {
+      zenRelax();
     }
     scheduleEvents();
     drawBridges();
@@ -1547,6 +1603,30 @@ function doBridge(key) {
 }
 
 // ═══ zen ═══
+// Рай никогда не заканчивается: если ходов физически нет, самый маленький котик уходит,
+// освобождая клетку. Игра продолжается, цель и достижение остаются достижимыми.
+let zenRelaxing = false;
+function zenRelax() {
+  if (zenRelaxing) return;
+  let small = null;
+  eachTile(t => { if (!small || t.value < small.value) small = t; });
+  if (!small) return;
+  const gone = small;
+  zenRelaxing = true;
+  cells[gone.r][gone.c] = null;
+  gone.el.style.opacity = '0';
+  gone.el.style.transform += ' scale(.4)';
+  setTimeout(() => { if (gone.el && gone.el.parentNode) gone.el.remove(); zenRelaxing = false; }, 260);
+  const st = loadStats();
+  st.zenRelaxed = (st.zenRelaxed || 0) + 1;
+  saveStats(st);
+  if (zenEl) {
+    zenEl.textContent = '🍃 Ходов нет — рай отпустил котика ' + gone.value;
+    cls(zenEl, 'on', true);
+    setTimeout(() => cls(zenEl, 'on', false), 2800);
+  }
+  buzz([12, 30, 12]);
+}
 function toggleZen() {
   zenMode = !zenMode;
   zenCleanUsed = false;
@@ -1995,7 +2075,7 @@ function checkAch() {
   const st0 = loadStats();
   if ((st0.bridges || 0) >= 10) unlock('bridge10');
   if ((st0.booms || 0) >= 1) unlock('boom1');
-  if (zenExitUsed && over && won) unlock('zen1');
+  if ((zenMode && won) || (zenExitUsed && over && won)) unlock('zen1');
   _origCheckAch();
 }
 function _origCheckAch() {
@@ -2212,18 +2292,20 @@ function renderAchievements() {
 }
 
 function showTab(name) {
-  ['stats', 'hist', 'ach'].forEach(k => {
+  ['stats', 'hist', 'ach', 'lb'].forEach(k => {
     cls(byId('pane-' + k), 'on', k === name);
     cls(byId('tab-' + k), 'on', k === name);
   });
   if (name === 'stats') renderStats();
   if (name === 'hist') renderHistory();
   if (name === 'ach') renderAchievements();
+  if (name === 'lb') lbLoad(lbState.mode);
 }
 
 function closeSheets() {
   cls(byId('statsPanel'), 'on', false);
   cls(byId('themeSheet'), 'on', false);
+  cls(byId('nameSheet'), 'on', false);
   closeMenu();
   closeOver();
 }
@@ -2278,8 +2360,8 @@ function updateSoundUI() {
 }
 
 function openStats() {
-  showTab('stats');
   cls(byId('statsPanel'), 'on', true);
+  try { showTab('stats'); } catch (e) { console.warn('stats', e); }
 }
 
 function openAchievements() {
@@ -2336,13 +2418,298 @@ menuList.addEventListener('click', e => {
   const b = e.target.closest ? e.target.closest('button') : null;
   if (!b) return;
   // Кнопки настройки и данные не закрывают меню — только «Продолжить» и «Выход»
-  const keepOpen = new Set(['mode','daily','zen','events','theme','sound','stats','share']);
+  const keepOpen = new Set(['mode','daily','zen','events','theme','sound','stats','share','lb','nameBtn']);
   if (keepOpen.has(b.id)) return;
   closeMenu();
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeSheets();
 });
+
+/* Блок «рейтинг игроков» — вставляется в cats2048.html */
+// ═════════════ рейтинг игроков (Supabase) ═════════════
+// Вставьте адрес проекта и публичный anon-ключ. Оба значения безопасны в открытом коде:
+// они дают только чтение и вставку строк, удаление закрыто политиками доступа.
+const SB_URL = 'https://vevmjvmeqyistgvfftsh.supabase.co';   // например 'https://abcdefghijkl.supabase.co'
+const SB_KEY = 'sb_publishable_3lWXnUIQruKeK6BBtD2cHA_qi0YdKIE';   // 'sb_publishable_...' (Publishable key) либо старый 'eyJhbGciOi...' (anon)
+const LB_ON = !!(SB_URL && SB_KEY);
+
+const lbState = { mode: 4, loading: false, rows: [], err: false, me: null };
+
+// ── личность игрока ──
+function lbCid() {
+  let id = '';
+  try { id = localStorage.getItem('cats2048cid') || ''; } catch (e) {}
+  if (!id) {
+    id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    try { localStorage.setItem('cats2048cid', id); } catch (e) {}
+  }
+  return id;
+}
+
+const NAME_BAD = ['хуй', 'хуё', 'хуе', 'пизд', 'ебал', 'ебат', 'ебёт', 'ёбн', 'бляд', 'блят',
+                  'сука', 'мудак', 'мудил', 'гандон', 'залуп', 'пидор', 'пидар', 'шлюх', 'долбо'];
+
+let playerName = (() => {
+  try { return (localStorage.getItem('cats2048name') || '').trim().slice(0, 16) || 'Котик'; }
+  catch (e) { return 'Котик'; }
+})();
+
+function setName(raw) {
+  let s = String(raw || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+  // маскируем только неприличный корень, остальное имя остаётся читаемым
+  for (const w of NAME_BAD) {
+    if (s.toLowerCase().indexOf(w) === -1) continue;
+    try { s = s.replace(new RegExp(w, 'gi'), m => '★'.repeat(m.length)); } catch (e) {}
+  }
+  playerName = s || 'Котик';
+  try { localStorage.setItem('cats2048name', playerName); } catch (e) {}
+  setText('nameVal', playerName);
+}
+
+// ── сеть ──
+// Заголовки для REST-запроса.
+// Новые ключи Supabase имеют вид sb_publishable_... и передаются только в apikey.
+// Старые JWT-ключи (eyJ...) кроме этого требуют Authorization: Bearer.
+function lbHeaders(extra) {
+  const h = Object.assign({
+    'apikey': SB_KEY,
+    'Content-Type': 'application/json'
+  }, extra || {});
+  if (SB_KEY.indexOf('eyJ') === 0) h['Authorization'] = 'Bearer ' + SB_KEY;
+  return h;
+}
+
+// Прощает лишний хвост в адресе: человек часто копирует ссылку целиком
+// («...supabase.co/rest/v1/»), а путь добавляется в lbReq автоматически.
+function lbBase() {
+  return SB_URL.replace(/\/+$/, '')
+               .replace(/\/rest\/v1$/i, '')
+               .replace(/\/+$/, '');
+}
+
+function lbReq(path, opts) {
+  opts = opts || {};
+  const headers = lbHeaders(opts.headers);
+  return fetch(lbBase() + '/rest/v1/' + path, Object.assign({}, opts, { headers }));
+}
+
+const lbBestKey = m => 'cats2048lbBest_' + m;
+const lbLastKey = m => 'cats2048lbLast_' + m;
+function lbBest(m) { try { return +localStorage.getItem(lbBestKey(m)) || 0; } catch (e) { return 0; } }
+function lbLast(m) { try { return JSON.parse(localStorage.getItem(lbLastKey(m)) || 'null'); } catch (e) { return null; } }
+
+function lbQueue() { try { return JSON.parse(localStorage.getItem('cats2048lbq') || '[]') || []; } catch (e) { return []; } }
+function lbQueueSave(q) { try { localStorage.setItem('cats2048lbq', JSON.stringify(q.slice(-20))); } catch (e) {} }
+function lbQueuePush(row) { const q = lbQueue(); q.push(row); lbQueueSave(q); }
+
+// партия засчитывается, только если это обычная игра: рай, челлендж и события дают преимущество
+function lbFair() {
+  return !zenMode && !dailyMode && !evMode && !replay && !replayHold;
+}
+
+async function lbPush(row) {
+  const r = await lbReq('scores?on_conflict=cid,mode', {
+    method: 'POST',
+    headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify(row)
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+}
+
+async function lbSubmit() {
+  if (!LB_ON || !lbFair()) return;
+  const mode = N;
+  const sc = score;
+  if (sc <= lbBest(mode)) return;            // отправляем только личный рекорд — без мусора
+  const row = { cid: lbCid(), name: playerName, mode: mode,
+                score: sc, tile: maxCell(valuesMatrix()).value, moves: moves };
+  try {
+    await lbPush(row);
+    try {
+      localStorage.setItem(lbBestKey(mode), String(sc));
+      localStorage.setItem(lbLastKey(mode), JSON.stringify(row));
+    } catch (e) {}
+    toast('🏆 Результат ушёл в рейтинг', 2600);
+  } catch (e) {
+    lbQueuePush(row);
+    toast('📴 Нет связи — результат уйдёт позже', 2600);
+  }
+}
+
+async function lbFlush() {
+  if (!LB_ON) return;
+  const q = lbQueue();
+  if (!q.length) return;
+  const left = [];
+  for (const row of q) {
+    try {
+      await lbPush(row);
+      if (row.score > lbBest(row.mode)) {
+        try { localStorage.setItem(lbBestKey(row.mode), String(row.score)); } catch (e) {}
+      }
+    } catch (e) { left.push(row); }
+  }
+  lbQueueSave(left);
+}
+
+async function lbRank(mode) {
+  try {
+    const r = await lbReq(`scores?select=score&cid=eq.${encodeURIComponent(lbCid())}&mode=eq.${mode}`);
+    if (!r.ok) return null;
+    const rows = await r.json();
+    if (!rows.length) return null;
+    const sc = rows[0].score;
+    const r2 = await lbReq(`scores?select=id&mode=eq.${mode}&score=gt.${sc}`, { headers: { 'Prefer': 'count=exact' } });
+    const cr = r2.headers.get('content-range') || '';
+    const total = parseInt(String(cr).split('/')[1], 10);
+    return { score: sc, place: isNaN(total) ? null : total + 1 };
+  } catch (e) { return null; }
+}
+
+async function lbLoad(mode) {
+  if (!LB_ON) { lbRender(); return; }
+  if (lbState.loading) return;
+  lbState.mode = mode;
+  lbState.loading = true; lbState.err = false;
+  lbRender();
+  try {
+    const r = await lbReq(`scores?select=name,score,tile,moves,cid&mode=eq.${mode}` +
+                          `&order=score.desc,updated_at.asc&limit=50`);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    lbState.rows = await r.json();
+    lbState.me = await lbRank(mode);
+  } catch (e) {
+    lbState.err = true;
+    lbState.rows = [];
+    lbState.me = null;
+  }
+  lbState.loading = false;
+  lbRender();
+}
+
+// ── отрисовка ──
+const LB_MEDALS = ['🥇', '🥈', '🥉'];
+const LB_CAT = v => (typeof CATS !== 'undefined' && CATS[levelOf(v)]) ? CATS[levelOf(v)] : '🐱';
+
+function lbNote(text) {
+  const d = document.createElement('div');
+  d.className = 'empty';
+  d.textContent = text;
+  return d;
+}
+
+function lbRender() {
+  const box = byId('lbList');
+  if (!box) return;
+  const meBox = byId('lbMe');
+  box.innerHTML = '';
+  if (meBox) { cls(meBox, 'on', false); meBox.textContent = ''; }
+
+  if (!LB_ON) {
+    box.appendChild(lbNote('Рейтинг ещё не подключён. Впишите адрес проекта Supabase и anon-ключ в переменные SB_URL и SB_KEY в начале скрипта.'));
+    return;
+  }
+  if (lbState.loading) { box.appendChild(lbNote('Загрузка…')); return; }
+  if (lbState.err) { box.appendChild(lbNote('Нет связи с рейтингом. Проверьте интернет и нажмите «Обновить».')); return; }
+  if (!lbState.rows.length) { box.appendChild(lbNote('Пока пусто — ваш результат станет первым. Доиграйте партию в обычном режиме.')); return; }
+
+  const myCid = lbCid();
+  lbState.rows.forEach((row, i) => {
+    const el = document.createElement('div');
+    el.className = 'lbrow' + (i < 3 ? ' top' + (i + 1) : '') + (row.cid === myCid ? ' me' : '');
+
+    const rank = document.createElement('span');
+    rank.className = 'lbr';
+    rank.textContent = i < 3 ? LB_MEDALS[i] : String(i + 1);
+
+    const nm = document.createElement('span');
+    nm.className = 'lbn';
+    nm.textContent = String(row.name || 'Котик').slice(0, 16);
+
+    const cat = document.createElement('span');
+    cat.className = 'lbc';
+    cat.textContent = row.tile ? LB_CAT(row.tile) + ' ' + row.tile : '';
+
+    const sc = document.createElement('span');
+    sc.className = 'lbs';
+    sc.textContent = Number(row.score || 0).toLocaleString('ru-RU');
+
+    el.appendChild(rank); el.appendChild(nm);
+    if (cat.textContent) el.appendChild(cat);
+    el.appendChild(sc);
+    box.appendChild(el);
+  });
+
+  if (meBox) {
+    const b = lbBest(lbState.mode);
+    const me = lbState.me;
+    if (me && me.place) {
+      meBox.textContent = 'Вы: ' + playerName + ' — ' + me.place + '-е место, ' + Number(me.score).toLocaleString('ru-RU') + ' очк.';
+      cls(meBox, 'on', true);
+    } else if (b) {
+      meBox.textContent = 'Ваш рекорд в этом режиме: ' + b.toLocaleString('ru-RU') + '. Он ещё не отправлен.';
+      cls(meBox, 'on', true);
+    }
+  }
+}
+
+// ── провода интерфейса ──
+function openName() {
+  const inp = byId('nameInput');
+  if (inp) inp.value = (playerName === 'Котик') ? '' : playerName;
+  cls(byId('nameSheet'), 'on', true);
+  setTimeout(() => { if (inp) inp.focus(); }, 60);
+}
+
+function closeName() { cls(byId('nameSheet'), 'on', false); }
+
+function saveName() {
+  const inp = byId('nameInput');
+  setName(inp ? inp.value : playerName);
+  closeName();
+  toast('🐾 Ваше имя: ' + playerName, 2200);
+  // обновляем имя в уже отправленном результате этого устройства
+  if (LB_ON) {
+    const row = lbLast(lbState.mode) || lbLast(N);
+    if (row) lbPush(Object.assign({}, row, { name: playerName })).catch(() => {});
+  }
+}
+
+(function lbWire() {
+  const tabs = byId('tab-lb');
+  if (tabs) tabs.addEventListener('click', () => { lbState.mode = (N === 5 ? 5 : 4); showTab('lb'); });
+  const menuBtn = byId('lb');
+  if (menuBtn) menuBtn.addEventListener('click', () => {
+    lbState.mode = (N === 5 ? 5 : 4);
+    cls(byId('statsPanel'), 'on', true);
+    showTab('lb');
+  });
+  document.querySelectorAll('.lbseg[data-m]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.lbseg[data-m]').forEach(b => cls(b, 'on', b === btn));
+      lbLoad(+btn.dataset.m);
+    });
+  });
+  const rf = byId('lbRefresh');
+  if (rf) rf.addEventListener('click', () => lbLoad(lbState.mode));
+  const nb = byId('nameBtn');
+  if (nb) nb.addEventListener('click', openName);
+  const ns = byId('nameSave');
+  if (ns) ns.addEventListener('click', saveName);
+  const nc = byId('nameClose');
+  if (nc) nc.addEventListener('click', closeName);
+  const ni = byId('nameInput');
+  if (ni) {
+    ni.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveName(); } });
+  }
+  const nameSheetEl = byId('nameSheet');
+  if (nameSheetEl) nameSheetEl.addEventListener('click', e => { if (e.target === nameSheetEl) closeName(); });
+
+  setText('nameVal', playerName);
+  window.addEventListener('online', () => { lbFlush(); });
+  setTimeout(lbFlush, 1500);
+})();
 
 document.getElementById('tab-stats').addEventListener('click', () => showTab('stats'));
 document.getElementById('tab-hist').addEventListener('click', () => showTab('hist'));
