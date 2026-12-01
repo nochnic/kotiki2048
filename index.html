@@ -100,7 +100,8 @@
   }
   #board.alert { box-shadow: 0 0 0 3px rgba(214,60,60,.45), 0 0 20px rgba(214,60,60,.28); }
 
-  #bg, #tiles, #pop { position: absolute; inset: 0; }
+  #bg { position: absolute; inset: 0; }
+  #tiles, #pop { position: absolute; inset: 0; overflow: hidden; border-radius: 14px; }
   #tiles, #pop { pointer-events: none; }
   #pop { overflow: hidden; border-radius: 14px; }
 
@@ -110,6 +111,7 @@
     position: absolute; display: flex;
     align-items: center; justify-content: center;
     line-height: 1; border-radius: 10px;
+    overflow: hidden;
     box-shadow: 0 3px 0 rgba(0,0,0,.16);
     transition: transform .11s ease-out;
     will-change: transform;
@@ -226,6 +228,33 @@
   .menulist .mgo { font-size: 15px; font-weight: 800; opacity: .8; }
   .menulist button.primary:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--btnsh); }
 
+  /* ── меню в два уровня: шапка со «×» и второстепенные строки ── */
+  .mhdr { display: flex; align-items: center; gap: 8px; margin: 0 0 11px; }
+  .mhdr h2 { margin: 0; flex: 1; }
+  .mx {
+    flex: 0 0 auto; width: 34px; height: 34px; padding: 0; margin: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 700; line-height: 1;
+    background: var(--line); color: var(--cardtx);
+    border-radius: 10px; box-shadow: none;
+  }
+  .mx:active { transform: translateY(1px); box-shadow: none; opacity: .8; }
+  .menulist .mar { font-size: 17px; font-weight: 800; opacity: .45; }
+  .menulist button.ghost {
+    background: transparent; color: var(--cardtx);
+    border: 1.6px solid var(--line); box-shadow: none; font-weight: 700;
+  }
+  .menulist button.ghost:active { transform: translateY(1px); box-shadow: none; opacity: .85; }
+  /* значение не распирает строку: длинное — обрезается с многоточием */
+  .menulist .mv { max-width: 50%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+  /* на узких экранах строки чуть компактнее, чтобы сводка влезала целиком */
+  @media (max-width: 340px) {
+    .menulist button { padding: 10px 10px; gap: 8px; font-size: 14px; }
+    .menulist .mi { flex: 0 0 20px; width: 20px; font-size: 16px; }
+    .menulist .mv { font-size: 12px; }
+    .menulist .mar { font-size: 15px; }
+  }
+
   /* "Продолжить" — вторая по значимости кнопка, выглядит как primary */
   .menulist button.resume {
     padding: 11px 14px; font-size: 15px; font-weight: 700; letter-spacing: .2px;
@@ -239,15 +268,12 @@
   .menulist button.resume:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--btnsh); }
 
   /* Кнопка выхода — в самом низу, приглушённый красный оттенок */
+  /* выход — приглушённая контурная кнопка внизу настроек, а не яркая красная */
   .menulist button.exit-btn {
-    background: #7a2d2d;
-    box-shadow: 0 3px 0 #5a1f1f;
-    font-weight: 700;
+    background: transparent; color: #a3564a;
+    border: 1.6px solid rgba(163,86,74,.4); box-shadow: none; font-weight: 700;
   }
-  .menulist button.exit-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #5a1f1f; }
-  [data-theme="mint"] .menulist button.exit-btn { background: #5a1f1f; box-shadow: 0 3px 0 #3d1414; }
-  [data-theme="dusk"] .menulist button.exit-btn { background: #8a3a3a; box-shadow: 0 3px 0 #5a2222; }
-  [data-theme="berry"] .menulist button.exit-btn { background: #7a2d3d; box-shadow: 0 3px 0 #4a1a25; }
+  .menulist button.exit-btn:active { transform: translateY(1px); box-shadow: none; opacity: .8; }
 
   /* экран проигрыша */
   .overcard { text-align: center; }
@@ -283,6 +309,8 @@
   }
   .sheet.on { display: flex; }
   #statsPanel, #themeSheet { z-index: 20; }
+  /* окно имени открывается из настроек — должно быть выше них */
+  #nameSheet { z-index: 30; }
   .card {
     background: var(--card); border-radius: 16px; padding: 16px 18px;
     max-width: 360px; width: 100%; color: var(--cardtx);
@@ -552,26 +580,40 @@
 
 <div id="menuSheet" class="sheet">
   <div class="card">
-    <h2>🐾 Меню</h2>
+    <div class="mhdr">
+      <h2>🐾 Меню</h2>
+      <button id="menuClose" class="mx" aria-label="Закрыть">✕</button>
+    </div>
     <div id="menuList" class="menulist">
-      <div class="mgroup">Игра</div>
-      <button id="restart" class="primary"><span class="mi">↻</span><span class="mt">Новая игра</span><span class="mgo">→</span></button>
-      <button id="resume" class="resume"><span class="mi">▶</span><span class="mt">Продолжить</span><span class="mgo">→</span></button>
-      <div class="mgroup">Настройки</div>
+      <button id="resume" class="primary"><span class="mi">▶</span><span class="mt">Продолжить</span><span class="mgo">→</span></button>
+      <button id="restart" class="ghost"><span class="mi">↻</span><span class="mt">Новая игра</span></button>
+      <div class="msep"></div>
+      <button id="settingsBtn"><span class="mi">⚙</span><span class="mt">Настройки</span><span id="settingsVal" class="mv">4×4 · Классика</span></button>
+      <button id="stats"><span class="mi">🏆</span><span class="mt">Рекорды и статистика</span><span id="achCnt" class="mv"></span><span class="mar">›</span></button>
+      <button id="share"><span class="mi">📤</span><span class="mt">Поделиться</span></button>
+    </div>
+  </div>
+</div>
+
+<div id="settingsSheet" class="sheet">
+  <div class="card">
+    <div class="mhdr">
+      <button id="settingsBack" class="mx" aria-label="Назад в меню">‹</button>
+      <h2>Настройки</h2>
+      <button id="settingsClose" class="mx" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="menulist">
       <button id="nameBtn"><span class="mi">🐾</span><span class="mt">Имя игрока</span><b id="nameVal" class="mv">Котик</b></button>
       <button id="mode"><span class="mi">🔀</span><span class="mt">Поле</span><b id="modeVal" class="mv">4×4</b></button>
+      <button id="theme"><span class="mi">🎨</span><span class="mt">Тема</span><b id="themeVal" class="mv">Классика</b></button>
+      <button id="sound"><span class="mi" id="soundIcon">🔊</span><span class="mt">Звук</span><b id="soundVal" class="mv">вкл</b></button>
+      <div class="msep"></div>
       <button id="daily"><span class="mi">🗓</span><span class="mt">Челлендж</span><b id="dailyVal" class="mv">выкл</b></button>
       <button id="zen" class="on-off"><span class="mi">🧘</span><span class="mt">Рай без проигрыша</span><b id="zenVal" class="mv">выкл</b></button>
       <button id="events" class="on-off"><span class="mi">✨</span><span class="mt">События поля</span><b id="eventsVal" class="mv">выкл</b></button>
-      <button id="theme"><span class="mi">🎨</span><span class="mt">Тема</span><b id="themeVal" class="mv">classic</b></button>
-      <button id="sound"><span class="mi" id="soundIcon">🔊</span><span class="mt">Звук</span><b id="soundVal" class="mv">вкл</b></button>
-      <div class="mgroup">Данные</div>
-      <button id="lb"><span class="mi">🏆</span><span class="mt">Рейтинг игроков</span></button>
-      <button id="stats"><span class="mi">📊</span><span class="mt">Статистика</span></button>
-      <button id="share"><span class="mi">📤</span><span class="mt">Поделиться</span></button>
+      <div class="msep"></div>
       <button id="exitApp" class="exit-btn"><span class="mi">⏻</span><span class="mt">Выход</span></button>
     </div>
-    <button id="menuClose">Закрыть</button>
   </div>
 </div>
 
@@ -623,7 +665,7 @@ let SLIDE = REDUCE ? 0 : 110;
 
 const CATS = {
   1: '🐱', 2: '😺', 3: '😸', 4: '😻', 5: '😹', 6: '🙀',
-  7: '😼', 8: '😽', 9: '🐈', 10: '🐈‍⬛', 11: '👑', 12: '🦁'
+  7: '😼', 8: '😽', 9: '🐈', 10: '🐅', 11: '👑', 12: '🦁'
 };
 
 // рампа цветов; 512 и 1024 разведены сильнее, 4096 — новый финал
@@ -1149,6 +1191,7 @@ function updateAchBadge() {
   const n = Object.keys(achState()).length;
   achBadge.textContent = n;
   cls(achBadge, 'hide', !n);
+  syncMenuSummary();
 }
 
 // ═══════════════ статистика ═══════════════
@@ -1775,18 +1818,37 @@ boardEl.addEventListener('mouseup', e => {
 
 let resizeTimer = null;
 function relayout() {
+  const before = CELL;
   measure();
+  // ничего не изменилось — не трогаем поле (иначе сбиваются анимации хода)
+  if (Math.abs(CELL - before) < 0.5 && bgEl.children.length === N * N) return;
   buildBackground();
   eachTile(t => { sizeTile(t.el); place(t, true); });
+  drawBridges();
 }
-window.addEventListener('resize', () => {
+function scheduleRelayout(ms) {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(relayout, 100);
-});
-window.addEventListener('orientationchange', () => {
-  clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(relayout, 220);
-});
+  resizeTimer = setTimeout(relayout, ms);
+}
+window.addEventListener('resize', () => scheduleRelayout(100));
+window.addEventListener('orientationchange', () => scheduleRelayout(220));
+
+// Поле меняет размер не только при повороте: адресная строка браузера прячется/появляется,
+// и клиентская высота (а с ней 42vh и размер поля) меняется без события resize.
+// Без пересчёта сетка остаётся прежнего размера и вылезает за рамку поля.
+if (window.ResizeObserver) {
+  let lastW = 0;
+  try {
+    new ResizeObserver(entries => {
+      const w = Math.round(entries[0].contentRect.width);
+      if (w && w !== lastW) { lastW = w; scheduleRelayout(40); }
+    }).observe(boardEl);
+  } catch (e) {}
+}
+if (window.visualViewport) {
+  visualViewport.addEventListener('resize', () => scheduleRelayout(60));
+}
+window.addEventListener('load', () => setTimeout(relayout, 60));
 
 // ═════════════ утилиты интерфейса ═════════════
 function byId(id) { return document.getElementById(id); }
@@ -1818,6 +1880,7 @@ function applyTheme(name, quiet) {
   if (cells.length === N) eachTile(t => paint(t));
   const tv = byId('themeVal');
   if (tv) tv.textContent = THEMES[name].name;
+  syncMenuSummary();
   if (!quiet) toast('🎨 ' + THEMES[name].name, 1400);
 }
 
@@ -2306,6 +2369,7 @@ function closeSheets() {
   cls(byId('statsPanel'), 'on', false);
   cls(byId('themeSheet'), 'on', false);
   cls(byId('nameSheet'), 'on', false);
+  cls(byId('settingsSheet'), 'on', false);
   closeMenu();
   closeOver();
 }
@@ -2314,6 +2378,7 @@ document.getElementById('zen')?.addEventListener('click', () => { toggleZen(); }
 function openMenu() {
   if (!menuSheet) return;
   cls(menuSheet, 'on', true);
+  syncMenuSummary();   // после показа — иначе ширины нулевые и замер не работает
   homeBtn.setAttribute('aria-expanded', 'true');
 }
 
@@ -2322,6 +2387,51 @@ function closeMenu() {
   cls(menuSheet, 'on', false);
   if (homeBtn) homeBtn.setAttribute('aria-expanded', 'false');
 }
+
+// ── сводка в главном меню: «4×4 · Мята 🔇» и число наград ──
+function syncMenuSummary() {
+  const sv = byId('settingsVal');
+  if (sv) {
+    const th = (THEMES[THEME] && THEMES[THEME].name) || THEME;
+    const snd = muted ? ' 🔇' : '';
+    const mode = N + '×' + N;
+    sv.textContent = mode + ' · ' + th + snd;
+    // не влезло (узкий экран, крупный системный шрифт) — важнее размер поля,
+    // тему всё равно видно строкой ниже в настройках
+    if (sv.scrollWidth > sv.clientWidth + 1) {
+      sv.textContent = mode + snd;
+      if (sv.scrollWidth > sv.clientWidth + 1) sv.textContent = mode;
+    }
+  }
+  // ACH объявлен ниже — на самом раннем вызове его ещё нет
+  try {
+    const ac = byId('achCnt');
+    if (ac) {
+      const n = Object.keys(achState()).length;
+      ac.textContent = n ? n + ' / ' + ACH.length : '';
+    }
+  } catch (e) {}
+}
+
+function openSettings() {
+  syncMenuSummary();
+  cls(byId('settingsSheet'), 'on', true);
+}
+
+function closeSettings() {
+  cls(byId('settingsSheet'), 'on', false);
+}
+
+(function settingsWire() {
+  const open = byId('settingsBtn');
+  if (open) open.addEventListener('click', () => { closeMenu(); openSettings(); });
+  const back = byId('settingsBack');
+  if (back) back.addEventListener('click', () => { closeSettings(); openMenu(); });
+  const x = byId('settingsClose');
+  if (x) x.addEventListener('click', closeSettings);
+  const sh = byId('settingsSheet');
+  if (sh) sh.addEventListener('click', e => { if (e.target === sh) closeSettings(); });
+})();
 
 function showOver() {
   if (!overSheet) return;
@@ -2351,12 +2461,14 @@ function closeOver() {
 function setModeLabel(n) {
   const mv = byId('modeVal');
   if (mv) mv.textContent = n + '×' + n;
+  syncMenuSummary();
 }
 
 function updateSoundUI() {
   const ic = byId('soundIcon'), v = byId('soundVal');
   if (ic) ic.textContent = muted ? '🔇' : '🔊';
   if (v) v.textContent = muted ? 'выкл' : 'вкл';
+  syncMenuSummary();
 }
 
 function openStats() {
@@ -2391,6 +2503,8 @@ themeBtn.addEventListener('click', () => { buildThemeChips(); cls(themeSheet, 'o
 document.getElementById('themeClose').addEventListener('click', () => cls(themeSheet, 'on', false));
 themeSheet.addEventListener('click', e => { if (e.target === themeSheet) cls(themeSheet, 'on', false); });
 if (homeBtn) homeBtn.addEventListener('click', () => {
+  const st = byId('settingsSheet');
+  if (st && st.classList.contains('on')) { closeSettings(); return; }
   if (menuSheet && menuSheet.classList.contains('on')) closeMenu(); else openMenu();
 });
 if (achBtnEl) achBtnEl.addEventListener('click', () => { openAchievements(); });
@@ -2418,7 +2532,7 @@ menuList.addEventListener('click', e => {
   const b = e.target.closest ? e.target.closest('button') : null;
   if (!b) return;
   // Кнопки настройки и данные не закрывают меню — только «Продолжить» и «Выход»
-  const keepOpen = new Set(['mode','daily','zen','events','theme','sound','stats','share','lb','nameBtn']);
+  const keepOpen = new Set(['stats','share']);
   if (keepOpen.has(b.id)) return;
   closeMenu();
 });
@@ -2430,8 +2544,8 @@ document.addEventListener('keydown', e => {
 // ═════════════ рейтинг игроков (Supabase) ═════════════
 // Вставьте адрес проекта и публичный anon-ключ. Оба значения безопасны в открытом коде:
 // они дают только чтение и вставку строк, удаление закрыто политиками доступа.
-const SB_URL = 'https://vevmjvmeqyistgvfftsh.supabase.co';   // например 'https://abcdefghijkl.supabase.co'
-const SB_KEY = 'sb_publishable_3lWXnUIQruKeK6BBtD2cHA_qi0YdKIE';   // 'sb_publishable_...' (Publishable key) либо старый 'eyJhbGciOi...' (anon)
+const SB_URL = '';   // например 'https://abcdefghijkl.supabase.co'
+const SB_KEY = '';   // 'sb_publishable_...' (Publishable key) либо старый 'eyJhbGciOi...' (anon)
 const LB_ON = !!(SB_URL && SB_KEY);
 
 const lbState = { mode: 4, loading: false, rows: [], err: false, me: null };
