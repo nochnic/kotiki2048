@@ -3,7 +3,7 @@
    Локальный файл (file://) service worker не регистрирует — это нормально.
    Новая версия ЖДЁТ активации и просит страницу показать «Есть обновление». */
 
-const CACHE = 'kotiki2048-v9';
+const CACHE = 'kotiki2048-v10';
 const ASSETS = [
   './',
   'index.html',
